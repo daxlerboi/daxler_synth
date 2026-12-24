@@ -179,3 +179,65 @@ h1 span { color: #a49eaf; }
   .module-count { font-size: 8px; }
   .footer { gap: 16px; font-size: 8px; }
 }
+
+/* Stage 1.2 — reusable synthesizer controls */
+.synth-workspace { padding: 0 0 76px; }
+.workspace-grid { display: grid; grid-template-columns: 1.15fr 0.85fr; gap: 14px; }
+.instrument-panel {
+  min-width: 0;
+  padding: 22px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: linear-gradient(145deg, rgba(29, 27, 38, 0.96), rgba(17, 17, 23, 0.96));
+}
+.panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 22px; }
+.panel-heading > div { display: flex; align-items: center; gap: 10px; }
+.panel-heading h3 { margin: 0; font-size: 12px; letter-spacing: .12em; }
+.panel-index { color: var(--accent); font: 10px "DM Mono", monospace; }
+.waveform-display { height: 92px; display: flex; align-items: center; padding: 12px; border: 1px solid #302d3c; border-radius: 7px; background: #101016; }
+.waveform-display svg { width: 100%; height: 100%; overflow: visible; }
+.waveform-gridline { fill: none; stroke: #373342; stroke-width: 1; stroke-dasharray: 3 5; }
+.waveform-path { fill: none; stroke: #b69aff; stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.selector-row { display: grid; grid-template-columns: minmax(110px, .7fr) 1.3fr; gap: 24px; align-items: end; margin-top: 24px; }
+.control-label { color: #aaa7b5; font: 9px "DM Mono", monospace; letter-spacing: .1em; }
+.control-value { color: #f0edf8; font: 11px "DM Mono", monospace; font-variant-numeric: tabular-nums; }
+.knob-row, .filter-controls { display: flex; justify-content: space-around; align-items: center; gap: 14px; }
+.knob-control { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 62px; }
+.knob {
+  position: relative;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid #4b455b;
+  border-radius: 50%;
+  background: conic-gradient(from 225deg, #b69aff 0deg, #b69aff calc((var(--knob-angle) + 135deg) * .75), #393442 0);
+  cursor: ns-resize;
+  touch-action: none;
+  box-shadow: 0 5px 18px rgba(0,0,0,.28), inset 0 0 0 5px #17151f;
+}
+.knob::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: linear-gradient(145deg, #393543, #201e29); border: 1px solid #514b5e; }
+.knob-indicator { position: absolute; z-index: 1; top: 8px; left: 50%; width: 2px; height: 13px; border-radius: 2px; background: #eee7ff; transform: translateX(-50%) rotate(var(--knob-angle)); transform-origin: 50% calc((var(--knob-angle) * -1) + 16px); }
+.knob:focus-visible, .toggle-control:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.select-control { display: flex; flex-direction: column; gap: 9px; }
+.select-control select { width: 100%; min-height: 38px; padding: 0 10px; color: #eeeaf6; border: 1px solid #454052; border-radius: 6px; background: #17151f; font-size: 12px; }
+.select-control option { background: #17151f; }
+.toggle-control { display: inline-flex; align-items: center; gap: 9px; padding: 0; color: #aaa7b5; border: 0; background: transparent; cursor: pointer; }
+.toggle-label { font: 9px "DM Mono", monospace; }
+.toggle-track { width: 32px; height: 18px; padding: 2px; border: 1px solid #504b5b; border-radius: 99px; background: #292631; transition: background .16s ease; }
+.toggle-thumb { display: block; width: 12px; height: 12px; border-radius: 50%; background: #aaa5b4; transition: transform .16s ease, background .16s ease; }
+.toggle-control.is-on .toggle-track { background: #65518e; border-color: #9279c4; }
+.toggle-control.is-on .toggle-thumb { transform: translateX(13px); background: #fff; }
+.filter-controls { justify-content: space-evenly; padding: 8px 0 26px; }
+.slider-control { display: flex; flex-direction: column; gap: 11px; }
+.slider-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.slider-control input { width: 100%; accent-color: #b69aff; cursor: pointer; }
+.panel-note { margin: 20px 0 0; color: #777481; font-size: 10px; line-height: 1.6; }
+
+@media (max-width: 760px) {
+  .workspace-grid { grid-template-columns: 1fr; }
+}
+@media (max-width: 480px) {
+  .instrument-panel { padding: 16px; }
+  .selector-row { grid-template-columns: 1fr; gap: 20px; }
+  .knob-row { justify-content: flex-start; gap: 34px; }
+}
