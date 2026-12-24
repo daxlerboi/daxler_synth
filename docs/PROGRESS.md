@@ -59,5 +59,17 @@ GitHub file updates were committed and fetched back. No successful CI run, local
 - [ ] Verify multi-touch, rapid retriggering and no stuck notes on desktop and mobile.
 - [ ] Run TypeScript type-check and production build.
 
-### Next block — 2.5: Real-time filter stage
-Implement a per-voice low-pass filter with cutoff, resonance and selectable filter modes; connect UI controls to the live audio engine and verify parameter smoothing.
+### Block 2.5 — Real-time filter stage
+**Status:** Implemented and committed; production build and audible verification pending.
+- [x] Add an independent native BiquadFilterNode to each voice.
+- [x] Connect oscillator → amp envelope → oscillator level → filter → master output.
+- [x] Add low-pass, high-pass and band-pass modes.
+- [x] Connect cutoff (20–20,000 Hz) and resonance (0–100%) controls to the audio engine.
+- [x] Smooth cutoff and Q changes on active voices using AudioParam.setTargetAtTime.
+- [x] Clamp cutoff below the Nyquist frequency and map resonance to a bounded Q range.
+- [x] Disconnect filter nodes when voices finish.
+- [ ] Run TypeScript type-check and production build; repair any remaining errors.
+- [ ] Audibly verify mode changes, cutoff sweeps and resonance behavior in a browser.
+
+### Next block — 2.6: Filter envelope and sound shaping
+Add a dedicated filter envelope with amount control so the filter can open and close dynamically per note. Evaluate a useful drive stage after basic filter behavior is verified.
