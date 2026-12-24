@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { AudioEngine } from "./audio/AudioEngine";
 import { Knob } from "./components/controls/Knob";
 import { Select } from "./components/controls/Select";
 import { Slider } from "./components/controls/Slider";
@@ -36,6 +37,61 @@ export default function App() {
   const [cutoff, setCutoff] = useState(12000);
   const [resonance, setResonance] = useState(18);
   const [oscillatorEnabled, setOscillatorEnabled] = useState(true);
+  const [audioStatus, setAudioStatus] = useState<"offline" | "starting" | "ready" | "error">("offline");
+  const [masterVolume, setMasterVolume] = useState(75);
+  const [muted, setMuted] = useState(false);
+  const [audioError, setAudioError] = useState("");
+  const engineRef = useRef<AudioEngine | null>(null);
+
+  const getEngine = () => {
+    if (!engineRef.current) engineRef.current = new AudioEngine();
+    return engineRef.current;
+  };
+
+  const handleAudioPower = async () => {
+    if (audioStatus === "ready") {
+      try {
+        await engineRef.current?.stop();
+        setAudioStatus("offline");
+        setAudioError("");
+      } catch {
+        setAudioStatus("error");
+        setAudioError("Could not close the audio engine cleanly.");
+      }
+      return;
+    }
+    setAudioStatus("starting");
+    setAudioError("");
+    try {
+      const engine = getEngine();
+      await engine.start();
+      engine.setMasterVolume(masterVolume / 100);
+      engine.setMuted(muted);
+      setAudioStatus("ready");
+    } catch (error) {
+      setAudioStatus("error");
+      setAudioError(error instanceof Error ? error.message : "Audio engine failed to start.");
+    }
+  };
+
+  const handleTestTone = () => {
+    try {
+      getEngine().playTestTone();
+      setAudioError("");
+    } catch (error) {
+      setAudioError(error instanceof Error ? error.message : "Test tone could not play.");
+    }
+  };
+
+  const handleMasterVolume = (value: number) => {
+    setMasterVolume(value);
+    engineRef.current?.setMasterVolume(value / 100);
+  };
+
+  const handleMute = (value: boolean) => {
+    setMuted(value);
+    engineRef.current?.setMuted(value);
+  };
 
   const selectedPreset = presetOptions.find((option) => option.value === preset)?.label ?? "Init — Basic";
 
@@ -48,7 +104,10 @@ export default function App() {
         </a>
         <div className="header-right">
           <span className="build-label">DEV BUILD · 0.1.0</span>
-          <span className="engine-pill"><i /> AUDIO OFFLINE</span>
+          <div className="audio-header-controls">
+            <span className={`engine-pill ${audioStatus}`}><i /> {audioStatus === "ready" ? "ENGINE READY" : audioStatus === "starting" ? "STARTING AUDIO" : audioStatus === "error" ? "AUDIO ERROR" : "AUDIO OFFLINE"}</span>
+            <button className="audio-power-button" type="button" onClick={handleAudioPower} disabled={audioStatus === "starting"}>{audioStatus === "ready" ? "POWER OFF" : audioStatus === "starting" ? "STARTING..." : "POWER ON"}</button>
+          </div>
         </div>
       </header>
 
@@ -69,7 +128,7 @@ export default function App() {
           </div>
           <div className="preset-actions">
             <Select label="PRESET" value={preset} options={presetOptions} onChange={setPreset} />
-            <span className="save-state">LOCAL UI STATE</span>
+            <span className="save-state">{audioStatus === "ready" ? "WEB AUDIO ACTIVE" : "PATCH UI STATE"}</span>
           </div>
         </div>
 
@@ -116,7 +175,7 @@ export default function App() {
                   <Knob label="RESONANCE" value={resonance} min={0} max={100} unit="%" size={68} onChange={setResonance} />
                 </div>
                 <Slider label="CUTOFF RANGE" value={cutoff} min={20} max={20000} step={10} unit=" Hz" onChange={setCutoff} />
-                <p className="panel-note">Parameter controls are not yet connected to sound generation.</p>
+                <p className="panel-note">The master output and test tone use the live Web Audio engine. Oscillator and filter controls are still UI prototypes.</p>
               </section>
             </div>
             <div className="module-placeholder-row">
