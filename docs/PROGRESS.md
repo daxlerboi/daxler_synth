@@ -111,5 +111,14 @@ GitHub file updates were committed and fetched back. A successful GitHub Actions
 - [ ] Run TypeScript type-check and production build.
 - [ ] Audibly verify noise level, note envelope, filter response and polyphonic mix behaviour.
 
-### Next block — 2.10: Oscillator mix and gain staging
-Review source levels and headroom across A, B, sub and noise; add safe mix controls or normalization only after measured tests.
+### Block 2.10 — Oscillator mix and gain staging
+**Status:** Implemented and committed; browser audio/headroom verification pending.
+- [x] Add a dedicated per-voice source-mix gain stage after A, B, sub and noise level controls.
+- [x] Apply RMS-style source compensation when layers are enabled or their levels change, without boosting a single quiet source.
+- [x] Smooth compensation updates on active voices to avoid abrupt level jumps.
+- [x] Add a master DynamicsCompressorNode safety stage after master volume, with a conservative −3 dB threshold, hard knee and fast attack.
+- [x] Route the test tone and synth voices through the same master safety stage.
+- [x] Disconnect the new per-voice mix stage during voice cleanup.
+- [ ] Audibly verify solo/layered source loudness, transient behavior and polyphonic headroom in a browser; this compressor is not a brickwall limiter.
+
+### Next block — 2.11: Oscillator source controls and voice behavior review
