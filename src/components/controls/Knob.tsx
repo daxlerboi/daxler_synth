@@ -33,7 +33,18 @@ export function Knob({
   } as CSSProperties;
 
   const clamp = (next: number) => Math.min(max, Math.max(min, next));
+  const snap = (next: number) => {
+    if (step <= 0) return clamp(next);
+    const snapped = min + Math.round((clamp(next) - min) / step) * step;
+    const precision = Math.max(0, (String(step).split(".")[1] ?? "").length);
+    return clamp(Number(snapped.toFixed(Math.min(precision + 2, 10))));
+  };
+  const stopDrag = () => {
+    dragOrigin.current = null;
+  };
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0 || range <= 0) return;
+    event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragOrigin.current = { y: event.clientY, value };
   };
@@ -41,7 +52,7 @@ export function Knob({
     if (!dragOrigin.current) return;
     const sensitivity = range / 180;
     const next = dragOrigin.current.value + (dragOrigin.current.y - event.clientY) * sensitivity;
-    onChange(clamp(min + Math.round((next - min) / step) * step));
+    onChange(snap(next));
   };
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     const increments: Record<string, number> = {
@@ -60,27 +71,29 @@ export function Knob({
       onChange(max);
     } else if (event.key in increments) {
       event.preventDefault();
-      onChange(clamp(value + increments[event.key]));
+      onChange(snap(value + increments[event.key]));
     }
   };
 
   return (
     <div className="knob-control">
-      <span className="control-label">{label}</span>
+      <span className="control-label" id={`knob-label-${label.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`}>{label}</span>
       <button
         className="knob"
         style={style}
         type="button"
         role="slider"
-        aria-label={label}
+        aria-labelledby={`knob-label-${label.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
         aria-valuetext={`${value}${unit}`}
+        aria-orientation="vertical"
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
-        onPointerUp={() => { dragOrigin.current = null; }}
-        onPointerCancel={() => { dragOrigin.current = null; }}
+        onPointerUp={stopDrag}
+        onPointerCancel={stopDrag}
+        onLostPointerCapture={stopDrag}
         onKeyDown={handleKeyDown}
         onDoubleClick={() => onChange(min)}
       >
