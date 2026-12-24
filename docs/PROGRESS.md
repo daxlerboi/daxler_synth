@@ -40,14 +40,24 @@
 - [ ] Verify controls in a real browser, including touch interaction.
 - [ ] Confirm keyboard accessibility and visual states.
 
-### Next block — 1.3: Workspace layout and navigation
+### Block 1.3 — Workspace layout and navigation
 
-- [ ] Define the persistent synth header and preset strip.
-- [ ] Create module navigation/tabs.
-- [ ] Establish the main instrument grid.
-- [ ] Add responsive panel behaviour.
-- [ ] Keep all modules clearly marked as prototypes until connected to audio.
+**Status:** Implemented and committed; browser/build verification pending.
+
+- [x] Persistent synthesizer header and audio-engine status.
+- [x] Preset strip with selectable placeholder patch names.
+- [x] Synth / Mod / FX navigation with active states.
+- [x] Main oscillator and filter instrument grid.
+- [x] Planned modulation and effects module placeholders.
+- [x] Responsive layout for narrow screens.
+- [x] Keep non-audio modules labelled as prototypes/planned.
+- [ ] Run production build and type-check.
+- [ ] Verify navigation and responsive layout in a real browser.
 
 ## Verification log
 
 No successful CI run or local production build has been observed yet. Do not treat build or browser verification as complete until evidence is recorded here.
+
+### Next block — 1.4: UI integration and quality pass
+
+Review component consistency, keyboard/touch behaviour, mobile layout, and application build before beginning the audio engine.
