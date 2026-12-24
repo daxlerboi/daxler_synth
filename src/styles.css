@@ -59,3 +59,7 @@
   .module-placeholder-row { grid-template-columns: 1fr; }
   .save-state { font-size: 7px; }
 }
+
+/* Stage 1.4 — disabled control states */
+.knob:disabled, .toggle-control:disabled { opacity: .45; cursor: not-allowed; }
+.slider-control input:disabled, .select-control select:disabled { opacity: .5; cursor: not-allowed; }
