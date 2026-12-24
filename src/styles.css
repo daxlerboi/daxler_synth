@@ -148,3 +148,24 @@
   .envelope-controls { grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: 20px; }
   .envelope-heading { align-items: flex-start; flex-direction: column; }
 }
+
+
+/* Stage 2.4 — three-octave keyboard and input feedback */
+.keyboard-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 0 0 12px; }
+.octave-controls { display: flex; align-items: center; gap: 9px; }
+.octave-controls button { min-height: 29px; padding: 0 9px; border: 1px solid #51465f; border-radius: 4px; background: #211d2b; color: #d5c8e8; font: 8px "DM Mono", monospace; cursor: pointer; }
+.octave-controls button:hover:not(:disabled) { background: #342a45; }
+.octave-controls button:disabled { opacity: .35; cursor: not-allowed; }
+.octave-controls span, .active-voice-count { color: #aaa1b8; font: 8px "DM Mono", monospace; letter-spacing: .06em; }
+.active-voice-count { color: #b99be9; }
+.piano-scroll { overflow-x: auto; overscroll-behavior-x: contain; padding: 2px 2px 8px; scrollbar-color: #51445f #17151e; scrollbar-width: thin; }
+.piano-keys { display: flex; gap: 3px; width: max-content; min-height: 126px; }
+.piano-key { flex: 0 0 42px; min-height: 126px; }
+.piano-key.black { flex-basis: 34px; min-height: 91px; align-items: flex-end; }
+.piano-key:active { transform: translateY(2px); }
+@media (max-width: 540px) {
+  .keyboard-toolbar { align-items: flex-start; flex-direction: column; }
+  .piano-keys { min-height: 108px; }
+  .piano-key { flex-basis: 38px; min-height: 108px; }
+  .piano-key.black { flex-basis: 30px; min-height: 78px; }
+}
