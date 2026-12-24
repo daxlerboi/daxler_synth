@@ -63,3 +63,40 @@
 /* Stage 1.4 — disabled control states */
 .knob:disabled, .toggle-control:disabled { opacity: .45; cursor: not-allowed; }
 .slider-control input:disabled, .select-control select:disabled { opacity: .5; cursor: not-allowed; }
+
+
+/* Stage 2.1 — live audio engine controls */
+.audio-header-controls { display: flex; align-items: center; gap: 9px; }
+.engine-pill.ready { color: #9bd8ae; border-color: #31543e; }
+.engine-pill.ready i { background: #70c98d; box-shadow: 0 0 10px rgba(112,201,141,.45); }
+.engine-pill.starting { color: #e5c17d; }
+.engine-pill.error { color: #ed9696; border-color: #633b3b; }
+.audio-power-button, .test-tone-button {
+  min-height: 32px; padding: 0 11px; border: 1px solid #69558e; border-radius: 5px;
+  background: rgba(91,70,130,.22); color: #d6c5ff; font: 8px "DM Mono", monospace;
+  letter-spacing: .07em; cursor: pointer;
+}
+.audio-power-button:hover:not(:disabled), .test-tone-button:hover:not(:disabled) { background: rgba(137,105,190,.3); }
+.audio-power-button:disabled, .test-tone-button:disabled { opacity: .4; cursor: not-allowed; }
+.audio-power-button:focus-visible, .test-tone-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.master-output-panel {
+  display: grid; grid-template-columns: 130px 1fr; align-items: center; gap: 18px;
+  margin-bottom: 22px; padding: 15px 17px; border: 1px solid #3c354c;
+  border-radius: 8px; background: linear-gradient(110deg, rgba(69,52,97,.24), rgba(23,21,31,.68));
+}
+.master-output-title { display: flex; flex-direction: column; gap: 7px; }
+.master-output-title .panel-index { font-size: 8px; }
+.master-output-title strong { font: 10px "DM Mono", monospace; letter-spacing: .06em; }
+.master-output-controls { display: flex; align-items: center; gap: 20px; }
+.master-output-controls .slider-control { flex: 1; min-width: 100px; }
+.master-output-controls .toggle-control { white-space: nowrap; }
+.audio-error { margin: -10px 0 18px; color: #ef9b9b; font-size: 11px; line-height: 1.5; }
+@media (max-width: 620px) {
+  .header-right { gap: 8px; }
+  .audio-header-controls { gap: 6px; }
+  .audio-power-button { padding: 0 7px; font-size: 7px; }
+  .engine-pill { padding: 6px 7px; font-size: 7px; }
+  .master-output-panel { grid-template-columns: 1fr; gap: 13px; }
+  .master-output-controls { flex-wrap: wrap; gap: 14px; }
+  .master-output-controls .slider-control { flex-basis: 100%; }
+}
