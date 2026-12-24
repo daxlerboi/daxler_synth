@@ -2,10 +2,19 @@ export type AudioEngineStatus = "offline" | "starting" | "ready" | "error";
 export type OscillatorWaveform = OscillatorType;
 export type FilterMode = "lowpass" | "highpass" | "bandpass";
 
+export interface FilterEnvelope {
+  attack: number;
+  decay: number;
+  sustain: number;
+  release: number;
+}
+
 export interface FilterSettings {
   cutoff: number;
   resonance: number;
   mode: FilterMode;
+  envelope: FilterEnvelope;
+  envelopeAmount: number;
 }
 
 export interface AmpEnvelope {
@@ -23,6 +32,11 @@ interface ActiveVoice {
   midiNote: number;
   startedAt: number;
   envelope: AmpEnvelope;
+  filterEnvelope: FilterEnvelope;
+  filterEnvelopeAmount: number;
+  filterEnvelopeStartedAt: number;
+  filterReleaseStartedAt: number | null;
+  filterReleaseStartAmount: number;
   stopping: boolean;
 }
 
@@ -32,6 +46,8 @@ const DEFAULT_ENVELOPE: AmpEnvelope = {
   sustain: 0.72,
   release: 0.16,
 };
+
+const DEFAULT_FILTER_ENVELOPE: FilterEnvelope = { attack: 0.005, decay: 0.35, sustain: 0, release: 0.18 };
 
 const MAX_POLYPHONY = 8;
 const VOICE_LEVEL_SCALE = 0.18;
@@ -46,7 +62,7 @@ export class AudioEngine {
   private oscillatorLevel = 0.75;
   private tuneSemitones = 0;
   private envelope: AmpEnvelope = { ...DEFAULT_ENVELOPE };
-  private filterSettings: FilterSettings = { cutoff: 12000, resonance: 18, mode: "lowpass" };
+  private filterSettings: FilterSettings = { cutoff: 12000, resonance: 18, mode: "lowpass", envelope: { ...DEFAULT_FILTER_ENVELOPE }, envelopeAmount: 24 };
 
   get status(): AudioContextState | "offline" {
     return this.context?.state ?? "offline";
@@ -118,20 +134,27 @@ export class AudioEngine {
 
   setFilterSettings(settings: Partial<FilterSettings>): void {
     const next = { ...this.filterSettings, ...settings };
+    const incomingEnvelope = next.envelope ?? this.filterSettings.envelope;
     this.filterSettings = {
       cutoff: this.clamp(Number.isFinite(next.cutoff) ? next.cutoff : this.filterSettings.cutoff, 20, 20000),
       resonance: this.clamp(Number.isFinite(next.resonance) ? next.resonance : this.filterSettings.resonance, 0, 100),
-      mode: next.mode === "highpass" || next.mode === "bandpass" ? next.mode : "lowpass",
+      mode: next.mode === "highpass" || next.mode === "bandpass" ? next.mode : next.mode === "lowpass" ? "lowpass" : this.filterSettings.mode,
+      envelope: {
+        attack: this.clamp(incomingEnvelope.attack, 0, 5),
+        decay: this.clamp(incomingEnvelope.decay, 0, 5),
+        sustain: this.clamp(incomingEnvelope.sustain, 0, 1),
+        release: this.clamp(incomingEnvelope.release, 0.005, 8),
+      },
+      envelopeAmount: this.clamp(Number.isFinite(next.envelopeAmount) ? next.envelopeAmount : this.filterSettings.envelopeAmount, -48, 48),
     };
     if (!this.context) return;
     const now = this.context.currentTime;
-    const maxFrequency = Math.min(20000, this.context.sampleRate * 0.475);
-    const frequency = this.clamp(this.filterSettings.cutoff, 20, maxFrequency);
     const q = 0.0001 + Math.pow(this.filterSettings.resonance / 100, 2) * 18;
     for (const voice of this.voices.values()) {
       if (voice.stopping) continue;
       voice.filter.type = this.filterSettings.mode;
-      voice.filter.frequency.setTargetAtTime(frequency, now, 0.018);
+      const modulation = this.currentFilterEnvelopeAmount(voice, now);
+      voice.filter.frequency.setTargetAtTime(this.filterFrequency(this.filterSettings.cutoff, modulation), now, 0.018);
       voice.filter.Q.setTargetAtTime(q, now, 0.018);
     }
   }
@@ -165,6 +188,13 @@ export class AudioEngine {
     const filter = this.context.createBiquadFilter();
     const now = this.context.currentTime;
     const envelope = { ...this.envelope };
+    const filterEnvelope = { ...this.filterSettings.envelope };
+    const filterEnvelopeAmount = this.filterSettings.envelopeAmount;
+    const filterAttackEnd = now + Math.max(0.001, filterEnvelope.attack);
+    const filterDecayEnd = filterAttackEnd + Math.max(0.001, filterEnvelope.decay);
+    const baseCutoff = this.filterFrequency(this.filterSettings.cutoff, 0);
+    const peakCutoff = this.filterFrequency(this.filterSettings.cutoff, filterEnvelopeAmount);
+    const sustainCutoff = this.filterFrequency(this.filterSettings.cutoff, filterEnvelopeAmount * filterEnvelope.sustain);
     const attackEnd = now + Math.max(0.001, envelope.attack);
     const decayEnd = attackEnd + Math.max(0.001, envelope.decay);
     const peak = 1;
@@ -176,7 +206,9 @@ export class AudioEngine {
     envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain), decayEnd);
     levelGain.gain.setValueAtTime(this.oscillatorLevel * VOICE_LEVEL_SCALE, now);
     filter.type = this.filterSettings.mode;
-    filter.frequency.setValueAtTime(this.clamp(this.filterSettings.cutoff, 20, Math.min(20000, this.context.sampleRate * 0.475)), now);
+    filter.frequency.setValueAtTime(baseCutoff, now);
+    filter.frequency.linearRampToValueAtTime(peakCutoff, filterAttackEnd);
+    filter.frequency.linearRampToValueAtTime(sustainCutoff, filterDecayEnd);
     filter.Q.setValueAtTime(0.0001 + Math.pow(this.filterSettings.resonance / 100, 2) * 18, now);
 
     oscillator.connect(envelopeGain);
@@ -192,6 +224,11 @@ export class AudioEngine {
       midiNote,
       startedAt: now,
       envelope,
+      filterEnvelope,
+      filterEnvelopeAmount,
+      filterEnvelopeStartedAt: now,
+      filterReleaseStartedAt: null,
+      filterReleaseStartAmount: 0,
       stopping: false,
     };
     this.voices.set(id, voice);
@@ -217,6 +254,13 @@ export class AudioEngine {
     } else {
       currentLevel = voice.envelope.sustain;
     }
+
+    const filterAmountNow = this.currentFilterEnvelopeAmount(voice, now);
+    voice.filterReleaseStartedAt = now;
+    voice.filterReleaseStartAmount = filterAmountNow;
+    voice.filter.frequency.cancelScheduledValues(now);
+    voice.filter.frequency.setValueAtTime(this.filterFrequency(this.filterSettings.cutoff, filterAmountNow), now);
+    voice.filter.frequency.linearRampToValueAtTime(this.filterFrequency(this.filterSettings.cutoff, 0), now + voice.filterEnvelope.release);
 
     voice.envelopeGain.gain.cancelScheduledValues(now);
     voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, currentLevel), now);
@@ -264,6 +308,28 @@ export class AudioEngine {
     this.context = null;
     this.masterGain = null;
     if (context && context.state !== "closed") await context.close();
+  }
+
+  private filterFrequency(base: number, semitones: number): number {
+    const maxFrequency = this.context ? Math.min(20000, this.context.sampleRate * 0.475) : 20000;
+    return this.clamp(base * Math.pow(2, semitones / 12), 20, maxFrequency);
+  }
+
+  private currentFilterEnvelopeAmount(voice: ActiveVoice, now: number): number {
+    const env = voice.filterEnvelope;
+    if (voice.filterReleaseStartedAt !== null) {
+      const progress = this.clamp((now - voice.filterReleaseStartedAt) / env.release, 0, 1);
+      return voice.filterReleaseStartAmount * (1 - progress);
+    }
+    const elapsed = Math.max(0, now - voice.filterEnvelopeStartedAt);
+    const attack = Math.max(0.001, env.attack);
+    const decay = Math.max(0.001, env.decay);
+    if (elapsed < attack) return voice.filterEnvelopeAmount * (elapsed / attack);
+    if (elapsed < attack + decay) {
+      const progress = (elapsed - attack) / decay;
+      return voice.filterEnvelopeAmount * (1 + (env.sustain - 1) * progress);
+    }
+    return voice.filterEnvelopeAmount * env.sustain;
   }
 
   private midiToFrequency(midiNote: number): number {
