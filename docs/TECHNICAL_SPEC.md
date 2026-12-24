@@ -88,7 +88,7 @@ The UI must not create or destroy audio nodes on every React render. UI actions 
 
 ### Current audio foundation
 
-The initial `AudioEngine` lives in `src/audio/AudioEngine.ts`, separate from React. It creates an AudioContext only when the user activates Power On, routes a master GainNode to the context destination, supports smoothed master gain and mute, and provides a short 440 Hz test tone. Power Off closes the context. The synth oscillator/filter prototype controls are not yet wired into this engine.
+The `AudioEngine` lives in `src/audio/AudioEngine.ts`, separate from React. It creates an AudioContext only after the user activates Power On, routes through a master GainNode, supports smoothed master gain and mute, and provides a short 440 Hz test tone. Oscillator A uses native Web Audio oscillators with sine, sawtooth, square and triangle waveforms. It supports polyphonic note-on/note-off, per-voice ADSR gain automation, live waveform/level/tuning changes, an eight-voice limit with oldest-active-voice release, and node cleanup after release. React exposes a 13-note touch/pointer keyboard, computer-keyboard input, oscillator controls and ADSR controls. The filter controls are still UI-only and are not connected to the audio graph.
 
 ### Proposed audio signal flow
 
@@ -210,4 +210,4 @@ These decisions should be resolved only when the relevant stage begins:
 
 ## 12. Current status
 
-Stage 0 documentation and Stage 1 UI foundation are committed. Stage 2.1 adds the Web Audio lifecycle, master output, mute/volume and a short 440 Hz test tone. Audible and production-build verification remain pending. Next: Stage 2.2, the first playable oscillator and note lifecycle.
+Stage 0 documentation and Stage 1 UI foundation are committed. Stage 2.1 adds the Web Audio lifecycle and master output; Stage 2.2 adds the first playable oscillator and keyboard; Stage 2.3 adds per-voice ADSR and bounded polyphony. Production-build and real-browser audible verification remain pending.
