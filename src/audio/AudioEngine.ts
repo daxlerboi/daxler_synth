@@ -70,9 +70,12 @@ export class AudioEngine {
   private oscillatorLevel = 0.75;
   private oscillatorEnabled = true;
   private tuneSemitones = 0;
+  private fineTuneCents = 0;
+  private pitchBendSemitones = 0;
   private oscillatorBWaveform: OscillatorWaveform = "sine";
   private oscillatorBLevel = 0.5;
   private oscillatorBTuneSemitones = 0;
+  private oscillatorBFineTuneCents = 0;
   private oscillatorBEnabled = false;
   private subLevel = 0.35;
   private subEnabled = false;
@@ -130,6 +133,7 @@ export class AudioEngine {
     waveform?: OscillatorWaveform;
     level?: number;
     tuneSemitones?: number;
+    fineTuneCents?: number;
     enabled?: boolean;
   }): void {
     if (settings.waveform) {
@@ -159,29 +163,54 @@ export class AudioEngine {
       }
     }
     if (settings.tuneSemitones !== undefined && Number.isFinite(settings.tuneSemitones)) {
-      this.tuneSemitones = Math.min(48, Math.max(-48, settings.tuneSemitones));
+      this.tuneSemitones = this.clamp(settings.tuneSemitones, -48, 48);
+    }
+    if (settings.fineTuneCents !== undefined && Number.isFinite(settings.fineTuneCents)) {
+      this.fineTuneCents = this.clamp(settings.fineTuneCents, -100, 100);
+    }
+    if (settings.tuneSemitones !== undefined || settings.fineTuneCents !== undefined) {
       const now = this.context?.currentTime ?? 0;
       for (const voice of this.voices.values()) {
         if (!voice.stopping) {
-          voice.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote), now, 0.012);
-          voice.subOscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones - 12), now, 0.012);
+          voice.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
+          voice.subOscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
         }
       }
     }
   }
 
-  setOscillatorBSettings(settings: { waveform?: OscillatorWaveform; level?: number; tuneSemitones?: number; enabled?: boolean }): void {
+  setOscillatorBSettings(settings: { waveform?: OscillatorWaveform; level?: number; tuneSemitones?: number; fineTuneCents?: number; enabled?: boolean }): void {
     if (settings.waveform) this.oscillatorBWaveform = settings.waveform;
     if (settings.level !== undefined && Number.isFinite(settings.level)) this.oscillatorBLevel = this.clamp(settings.level, 0, 1);
     if (settings.tuneSemitones !== undefined && Number.isFinite(settings.tuneSemitones)) this.oscillatorBTuneSemitones = this.clamp(settings.tuneSemitones, -48, 48);
+    if (settings.fineTuneCents !== undefined && Number.isFinite(settings.fineTuneCents)) this.oscillatorBFineTuneCents = this.clamp(settings.fineTuneCents, -100, 100);
     if (settings.enabled !== undefined) this.oscillatorBEnabled = settings.enabled;
     const now = this.context?.currentTime ?? 0;
     for (const voice of this.voices.values()) {
       if (voice.stopping) continue;
       voice.oscillatorB.type = this.oscillatorBWaveform;
-      voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.oscillatorBTuneSemitones), now, 0.012);
+      voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
       voice.levelGainB.gain.setTargetAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
       this.updateVoiceMixGain(voice, now);
+    }
+  }
+
+  setPitchBend(semitones: number): void {
+    if (!Number.isFinite(semitones)) return;
+    this.pitchBendSemitones = this.clamp(semitones, -2, 2);
+    if (!this.context) return;
+    const now = this.context.currentTime;
+    for (const voice of this.voices.values()) {
+      if (voice.stopping) continue;
+      voice.oscillator.frequency.setTargetAtTime(
+        this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.008,
+      );
+      voice.oscillatorB.frequency.setTargetAtTime(
+        this.midiToFrequency(voice.midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones), now, 0.008,
+      );
+      voice.subOscillator.frequency.setTargetAtTime(
+        this.midiToFrequency(voice.midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.008,
+      );
     }
   }
 
@@ -286,11 +315,11 @@ export class AudioEngine {
     const peak = 1;
 
     oscillator.type = this.waveform;
-    oscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones), now);
+    oscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now);
     oscillatorB.type = this.oscillatorBWaveform;
-    oscillatorB.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.oscillatorBTuneSemitones), now);
+    oscillatorB.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones), now);
     subOscillator.type = "sine";
-    subOscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones - 12), now);
+    subOscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones), now);
     envelopeGain.gain.setValueAtTime(0.0001, now);
     envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
     envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain), decayEnd);
