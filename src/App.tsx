@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { AudioEngine } from "./audio/AudioEngine";
+import { AudioEngine, type FilterMode } from "./audio/AudioEngine";
 import { Knob } from "./components/controls/Knob";
 import { Select } from "./components/controls/Select";
 import { Slider } from "./components/controls/Slider";
@@ -7,6 +7,12 @@ import { Toggle } from "./components/controls/Toggle";
 import { WaveformDisplay, type WaveformType } from "./components/displays/WaveformDisplay";
 
 type WorkspaceTab = "synth" | "mod" | "fx";
+
+const filterModeOptions = [
+  { label: "Low-pass", value: "lowpass" },
+  { label: "High-pass", value: "highpass" },
+  { label: "Band-pass", value: "bandpass" },
+];
 
 const waveformOptions = [
   { label: "Sine", value: "sine" },
@@ -46,17 +52,18 @@ export default function App() {
   const [release, setRelease] = useState(160);
   const [cutoff, setCutoff] = useState(12000);
   const [resonance, setResonance] = useState(18);
+  const [filterMode, setFilterMode] = useState<FilterMode>("lowpass");
   const [oscillatorEnabled, setOscillatorEnabled] = useState(true);
   const [audioStatus, setAudioStatus] = useState<"offline" | "starting" | "ready" | "error">("offline");
   const [masterVolume, setMasterVolume] = useState(75);
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release });
+  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release };
+  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode };
 
   const startNote = (id: string, midi: number) => {
     try {
@@ -65,6 +72,7 @@ export default function App() {
       const current = settingsRef.current;
       engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
+      engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode });
       engine.noteOn(id, midi);
       activeNoteIdsRef.current.set(id, midi);
       setPressedMidiNotes([...new Set(activeNoteIdsRef.current.values())]);
@@ -170,6 +178,12 @@ export default function App() {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
     engineRef.current?.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
+  };
+
+  const syncFilterSettings = (next: { cutoff?: number; resonance?: number; mode?: FilterMode }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    engineRef.current?.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode });
   };
 
   const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number }) => {
@@ -281,14 +295,15 @@ export default function App() {
               <section className="instrument-panel filter-panel">
                 <div className="panel-heading">
                   <div><span className="panel-index">B / 02</span><h2>FILTER</h2></div>
-                  <span className="module-status">PROTOTYPE</span>
+                  <span className="module-status">LIVE · PER VOICE</span>
                 </div>
+                <Select label="FILTER MODE" value={filterMode} options={filterModeOptions} onChange={(value) => { const next = value as FilterMode; setFilterMode(next); syncFilterSettings({ mode: next }); }} />
                 <div className="filter-controls">
-                  <Knob label="CUTOFF" value={cutoff} min={20} max={20000} step={10} unit=" Hz" size={68} onChange={setCutoff} />
-                  <Knob label="RESONANCE" value={resonance} min={0} max={100} unit="%" size={68} onChange={setResonance} />
+                  <Knob label="CUTOFF" value={cutoff} min={20} max={20000} step={10} unit=" Hz" size={68} onChange={(value) => { setCutoff(value); syncFilterSettings({ cutoff: value }); }} />
+                  <Knob label="RESONANCE" value={resonance} min={0} max={100} unit="%" size={68} onChange={(value) => { setResonance(value); syncFilterSettings({ resonance: value }); }} />
                 </div>
-                <Slider label="CUTOFF RANGE" value={cutoff} min={20} max={20000} step={10} unit=" Hz" onChange={setCutoff} />
-                <p className="panel-note">Waveform, level and tune now drive live oscillator voices. Filter controls remain a UI prototype.</p>
+                <Slider label="CUTOFF RANGE" value={cutoff} min={20} max={20000} step={10} unit=" Hz" onChange={(value) => { setCutoff(value); syncFilterSettings({ cutoff: value }); }} />
+                <p className="panel-note">Cutoff and resonance are smoothed on every active voice. Resonance controls filter Q.</p>
               </section>
             </div>
             <section className="envelope-panel" aria-label="Amplitude envelope">
@@ -309,7 +324,7 @@ export default function App() {
                 const black = [1, 3, 6, 8, 10].includes(offset % 12);
                 const name = makeNoteName(midi);
                 const active = pressedMidiNotes.includes(midi);
-                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !oscillatorEnabled} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)}>{name}</button>;
+                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !oscillatorEnabled} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`)}>{name}</button>;
               })}</div></div>
               <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all three octaves." : "Power on the audio engine to play notes."}</p>
             </section>
