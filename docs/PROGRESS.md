@@ -12,7 +12,7 @@
 
 ## Stage 1 — Project foundation and UI shell
 
-**Status:** In progress.
+**Status:** UI implementation blocks 1.1–1.4 committed; automated and browser verification still pending.
 
 ### Block 1.1 — Application scaffold
 
@@ -54,10 +54,23 @@
 - [ ] Run production build and type-check.
 - [ ] Verify navigation and responsive layout in a real browser.
 
+### Block 1.4 — UI integration and quality pass
+
+**Status:** Component hardening committed; full build and browser QA pending.
+
+- [x] Make knob drag cleanup robust across pointer up/cancel/lost capture.
+- [x] Add step snapping with decimal precision handling.
+- [x] Improve knob accessible label association and disabled support.
+- [x] Improve toggle accessible naming and disabled support.
+- [x] Add slider disabled support.
+- [ ] Run production build and type-check.
+- [ ] Verify touch dragging, keyboard adjustment, and mobile layout in a real browser.
+- [ ] Record a successful CI run.
+
 ## Verification log
 
-No successful CI run or local production build has been observed yet. Do not treat build or browser verification as complete until evidence is recorded here.
+No successful CI run or local production build has been observed. GitHub file commits and fetch-back checks confirm repository writes only; they do not prove the project compiles or behaves correctly in a browser.
 
-### Next block — 1.4: UI integration and quality pass
+### Next stage — Stage 2: Audio engine foundation
 
-Review component consistency, keyboard/touch behaviour, mobile layout, and application build before beginning the audio engine.
+Before synthesis controls are connected, create an isolated Web Audio engine with explicit lifecycle management, user-gesture startup, master output, and safe disposal. Keep React out of DSP and do not claim audible features until tested.
