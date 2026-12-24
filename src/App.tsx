@@ -48,6 +48,8 @@ export default function App() {
   const [waveformB, setWaveformB] = useState<WaveformType>("sine");
   const [levelB, setLevelB] = useState(50);
   const [tuneB, setTuneB] = useState(0);
+  const [subEnabled, setSubEnabled] = useState(false);
+  const [subLevel, setSubLevel] = useState(35);
   const [tune, setTune] = useState(0);
   const [octaveShift, setOctaveShift] = useState(0);
   const [attack, setAttack] = useState(12);
@@ -68,11 +70,11 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, subEnabled, subLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
+  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, subEnabled, subLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
   const startNote = (id: string, midi: number) => {
     try {
@@ -81,6 +83,7 @@ export default function App() {
       const current = settingsRef.current;
       engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
       engine.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, enabled: current.oscillatorBEnabled });
+      engine.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
       engine.noteOn(id, midi);
@@ -208,6 +211,12 @@ export default function App() {
     engineRef.current?.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, enabled: current.oscillatorBEnabled });
   };
 
+  const syncSubSettings = (next: { subLevel?: number; subEnabled?: boolean }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    engineRef.current?.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
+  };
+
   const changeOctave = (direction: number) => {
     setOctaveShift((current) => Math.min(2, Math.max(-2, current + direction)));
     for (const id of pressedKeyboardRef.current) engineRef.current?.noteOff(id);
@@ -320,6 +329,18 @@ export default function App() {
                   <Knob label="TUNE B" value={tuneB} min={-24} max={24} unit=" st" size={68} onChange={(value) => { setTuneB(value); syncOscillatorBSettings({ tuneB: value }); }} />
                 </div>
                 <span className="module-status">{oscillatorBEnabled ? "LIVE · MIXED INTO VOICE" : "DISABLED · ZERO LEVEL"}</span>
+              </section>
+              <section className="instrument-panel sub-oscillator-panel">
+                <div className="panel-heading">
+                  <div><span className="panel-index">D / 04</span><h2>SUB OSCILLATOR</h2></div>
+                  <Toggle label="Enabled" checked={subEnabled} onChange={(enabled) => { setSubEnabled(enabled); syncSubSettings({ subEnabled: enabled }); }} />
+                </div>
+                <p className="panel-note">A dedicated sine source one octave below Oscillator A, mixed before the shared amp envelope and filter.</p>
+                <div className="sub-controls">
+                  <Knob label="SUB LEVEL" value={subLevel} min={0} max={100} unit="%" size={76} onChange={(value) => { setSubLevel(value); syncSubSettings({ subLevel: value }); }} />
+                  <div className="sub-octave-readout"><strong>−12 ST</strong><span>FIXED OCTAVE</span></div>
+                </div>
+                <span className="module-status">{subEnabled ? "LIVE · LOW-END SOURCE" : "DISABLED · ZERO LEVEL"}</span>
               </section>
               <section className="instrument-panel filter-panel">
                 <div className="panel-heading">
