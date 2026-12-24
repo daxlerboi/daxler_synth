@@ -5,7 +5,7 @@ A browser-based wavetable synthesizer focused on expressive electronic sound des
 ## Project status
 
 **Current phase:** Stage 1 — Application foundation  
-**Completed:** Stage 0 documentation baseline; Stage 1 initial Vite/React/TypeScript scaffold  
+**Completed:** Stage 0 documentation; Stage 1.1 scaffold; Stage 1.2 reusable controls; Stage 1.3 workspace shell  
 **Default branch:** `main`
 
 This project is being developed in small, verifiable blocks. Each block must be implemented, tested, documented and committed before the next dependent block begins.
@@ -17,6 +17,14 @@ This project is being developed in small, verifiable blocks. Each block must be 
 - Progressive complexity: establish a reliable playable synth before advanced wavetable and modulation features.
 - Browser-first: no backend is required for the initial instrument.
 - Verifiable changes: every block has explicit acceptance criteria and a Git checkpoint.
+
+## Current interface
+
+- Synth workspace with oscillator A and filter control prototypes.
+- Preset selector with placeholder patch names (preset loading is not implemented).
+- Synth / Mod / FX navigation.
+- Modulation and effects sections are layout placeholders.
+- Audio engine is not connected; controls currently change interface state only.
 
 ## Roadmap
 
@@ -55,7 +63,3 @@ npm run preview
 - [Technical specification](docs/TECHNICAL_SPEC.md)
 - [Development workflow](docs/DEVELOPMENT_WORKFLOW.md)
 - [Implementation progress](docs/PROGRESS.md)
-
-## Development status
-
-The repository contains the project specification, development workflow, initial Vite configuration and a responsive React application shell. The audio engine has not been implemented yet. The next block is reusable UI primitives and the initial workspace layout.
