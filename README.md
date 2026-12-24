@@ -4,11 +4,11 @@ A browser-based wavetable synthesizer focused on expressive electronic sound des
 
 ## Project status
 
-**Current phase:** Stage 1 — Application foundation  
-**Completed:** Stage 0 documentation; Stage 1.1 scaffold; Stage 1.2 controls; Stage 1.3 workspace; Stage 1.4 control hardening  
+**Current phase:** Stage 2 — Audio engine foundation  
+**Completed:** Stage 0 documentation; Stage 1 UI foundation; Stage 2.1 Web Audio lifecycle and master output implementation  
 **Default branch:** `main`
 
-The interface is an early prototype. Audio generation is not implemented yet, and preset names are placeholders rather than playable patches.
+The Web Audio engine can be started from the explicit Power On control. A short 440 Hz test tone is available to check the output route. The tone and engine have not yet been manually verified in a real browser. Oscillator and filter workspace controls are still UI prototypes.
 
 ## Product principles
 
@@ -23,8 +23,10 @@ The interface is an early prototype. Audio generation is not implemented yet, an
 - Synth workspace with oscillator A and filter control prototypes.
 - Preset selector with placeholder patch names (preset loading is not implemented).
 - Synth / Mod / FX navigation.
+- Master output gain and mute controls.
+- Power On / Power Off AudioContext lifecycle controls.
+- Short 440 Hz test tone for output-path verification.
 - Modulation and effects sections are layout placeholders.
-- Controls update interface state only; the audio engine is not connected.
 
 ## Run locally
 
