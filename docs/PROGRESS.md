@@ -130,3 +130,16 @@ GitHub file updates were committed and fetched back. A successful GitHub Actions
 - [x] Apply A enable/disable changes live with smoothed gain rather than unnecessarily releasing all held notes.
 - [ ] Verify A-only, B-only, Sub-only and Noise-only patches, toggling while held, repeated notes and polyphony in a browser.
 - [ ] Confirm TypeScript type-check and production build.
+
+
+### Block 2.12 — Voice allocation and lifecycle hardening
+**Status:** Implemented and committed; CI verification pending; browser audio stress test pending.
+- [x] Enforce the eight-voice ceiling against all allocated voices, including voices currently in their release tail.
+- [x] Prefer stealing the oldest releasing voice; if none are releasing, steal the oldest held voice.
+- [x] Free the allocator slot immediately while the stolen voice fades briefly before its sources stop.
+- [x] Centralize source stopping and node disconnection in shared lifecycle helpers.
+- [x] Make cleanup idempotent and protect replacement voices that reuse the same note ID.
+- [x] Make release-all iteration safe when voice cleanup mutates the map.
+- [ ] Stress-test rapid retriggers, overlapping pointer/computer-keyboard notes, repeated note IDs and polyphony in a real browser.
+- [ ] Audibly verify voice-steal transitions and absence of clicks/stuck notes.
+- [ ] Confirm TypeScript type-check and production build.
