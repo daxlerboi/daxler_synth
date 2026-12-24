@@ -26,8 +26,10 @@ export interface AmpEnvelope {
 
 interface ActiveVoice {
   oscillator: OscillatorNode;
+  oscillatorB: OscillatorNode;
   envelopeGain: GainNode;
   levelGain: GainNode;
+  levelGainB: GainNode;
   filter: BiquadFilterNode;
   midiNote: number;
   startedAt: number;
@@ -61,6 +63,10 @@ export class AudioEngine {
   private waveform: OscillatorWaveform = "sawtooth";
   private oscillatorLevel = 0.75;
   private tuneSemitones = 0;
+  private oscillatorBWaveform: OscillatorWaveform = "sine";
+  private oscillatorBLevel = 0.5;
+  private oscillatorBTuneSemitones = 0;
+  private oscillatorBEnabled = false;
   private envelope: AmpEnvelope = { ...DEFAULT_ENVELOPE };
   private filterSettings: FilterSettings = { cutoff: 12000, resonance: 18, mode: "lowpass", envelope: { ...DEFAULT_FILTER_ENVELOPE }, envelopeAmount: 24 };
 
@@ -132,6 +138,20 @@ export class AudioEngine {
     }
   }
 
+  setOscillatorBSettings(settings: { waveform?: OscillatorWaveform; level?: number; tuneSemitones?: number; enabled?: boolean }): void {
+    if (settings.waveform) this.oscillatorBWaveform = settings.waveform;
+    if (settings.level !== undefined && Number.isFinite(settings.level)) this.oscillatorBLevel = this.clamp(settings.level, 0, 1);
+    if (settings.tuneSemitones !== undefined && Number.isFinite(settings.tuneSemitones)) this.oscillatorBTuneSemitones = this.clamp(settings.tuneSemitones, -48, 48);
+    if (settings.enabled !== undefined) this.oscillatorBEnabled = settings.enabled;
+    const now = this.context?.currentTime ?? 0;
+    for (const voice of this.voices.values()) {
+      if (voice.stopping) continue;
+      voice.oscillatorB.type = this.oscillatorBWaveform;
+      voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.oscillatorBTuneSemitones), now, 0.012);
+      voice.levelGainB.gain.setTargetAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
+    }
+  }
+
   setFilterSettings(settings: Partial<FilterSettings>): void {
     const next = { ...this.filterSettings, ...settings };
     const incomingEnvelope = next.envelope ?? this.filterSettings.envelope;
@@ -183,8 +203,10 @@ export class AudioEngine {
     }
 
     const oscillator = this.context.createOscillator();
+    const oscillatorB = this.context.createOscillator();
     const envelopeGain = this.context.createGain();
     const levelGain = this.context.createGain();
+    const levelGainB = this.context.createGain();
     const filter = this.context.createBiquadFilter();
     const now = this.context.currentTime;
     const envelope = { ...this.envelope };
@@ -200,26 +222,33 @@ export class AudioEngine {
     const peak = 1;
 
     oscillator.type = this.waveform;
-    oscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote), now);
+    oscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones), now);
+    oscillatorB.type = this.oscillatorBWaveform;
+    oscillatorB.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.oscillatorBTuneSemitones), now);
     envelopeGain.gain.setValueAtTime(0.0001, now);
     envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
     envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain), decayEnd);
     levelGain.gain.setValueAtTime(this.oscillatorLevel * VOICE_LEVEL_SCALE, now);
+    levelGainB.gain.setValueAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now);
     filter.type = this.filterSettings.mode;
     filter.frequency.setValueAtTime(baseCutoff, now);
     filter.frequency.linearRampToValueAtTime(peakCutoff, filterAttackEnd);
     filter.frequency.linearRampToValueAtTime(sustainCutoff, filterDecayEnd);
     filter.Q.setValueAtTime(0.0001 + Math.pow(this.filterSettings.resonance / 100, 2) * 18, now);
 
-    oscillator.connect(envelopeGain);
-    envelopeGain.connect(levelGain);
-    levelGain.connect(filter);
+    oscillator.connect(levelGain);
+    oscillatorB.connect(levelGainB);
+    levelGain.connect(envelopeGain);
+    levelGainB.connect(envelopeGain);
+    envelopeGain.connect(filter);
     filter.connect(this.masterGain);
 
     const voice: ActiveVoice = {
       oscillator,
+      oscillatorB,
       envelopeGain,
       levelGain,
+      levelGainB,
       filter,
       midiNote,
       startedAt: now,
@@ -233,6 +262,7 @@ export class AudioEngine {
     };
     this.voices.set(id, voice);
     oscillator.start(now);
+    oscillatorB.start(now);
   }
 
   noteOff(id: string, releaseOverride?: number): void {
@@ -266,10 +296,13 @@ export class AudioEngine {
     voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, currentLevel), now);
     voice.envelopeGain.gain.exponentialRampToValueAtTime(0.0001, now + release);
     voice.oscillator.stop(now + release + 0.02);
+    voice.oscillatorB.stop(now + release + 0.02);
     voice.oscillator.onended = () => {
       voice.oscillator.disconnect();
+      voice.oscillatorB.disconnect();
       voice.envelopeGain.disconnect();
       voice.levelGain.disconnect();
+      voice.levelGainB.disconnect();
       voice.filter.disconnect();
       if (this.voices.get(id) === voice) this.voices.delete(id);
     };
@@ -332,8 +365,8 @@ export class AudioEngine {
     return voice.filterEnvelopeAmount * env.sustain;
   }
 
-  private midiToFrequency(midiNote: number): number {
-    return 440 * Math.pow(2, (midiNote + this.tuneSemitones - 69) / 12);
+  private midiToFrequency(midiNote: number, tuneSemitones = this.tuneSemitones): number {
+    return 440 * Math.pow(2, (midiNote + tuneSemitones - 69) / 12);
   }
 
   private clamp(value: number, min: number, max: number): number {
