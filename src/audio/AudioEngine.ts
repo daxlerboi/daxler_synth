@@ -1,11 +1,32 @@
 export type AudioEngineStatus = "offline" | "starting" | "ready" | "error";
 export type OscillatorWaveform = OscillatorType;
 
+export interface AmpEnvelope {
+  attack: number;
+  decay: number;
+  sustain: number;
+  release: number;
+}
+
 interface ActiveVoice {
   oscillator: OscillatorNode;
-  gain: GainNode;
+  envelopeGain: GainNode;
+  levelGain: GainNode;
+  midiNote: number;
+  startedAt: number;
+  envelope: AmpEnvelope;
   stopping: boolean;
 }
+
+const DEFAULT_ENVELOPE: AmpEnvelope = {
+  attack: 0.012,
+  decay: 0.18,
+  sustain: 0.72,
+  release: 0.16,
+};
+
+const MAX_POLYPHONY = 8;
+const VOICE_LEVEL_SCALE = 0.18;
 
 export class AudioEngine {
   private context: AudioContext | null = null;
@@ -16,13 +37,14 @@ export class AudioEngine {
   private waveform: OscillatorWaveform = "sawtooth";
   private oscillatorLevel = 0.75;
   private tuneSemitones = 0;
+  private envelope: AmpEnvelope = { ...DEFAULT_ENVELOPE };
 
   get status(): AudioContextState | "offline" {
     return this.context?.state ?? "offline";
   }
 
   get activeVoiceCount(): number {
-    return this.voices.size;
+    return [...this.voices.values()].filter((voice) => !voice.stopping).length;
   }
 
   async start(): Promise<void> {
@@ -69,21 +91,30 @@ export class AudioEngine {
       this.oscillatorLevel = Math.min(1, Math.max(0, settings.level));
       const now = this.context?.currentTime ?? 0;
       for (const voice of this.voices.values()) {
-        if (!voice.stopping) voice.gain.gain.setTargetAtTime(this.oscillatorLevel * 0.18, now, 0.012);
+        if (!voice.stopping) {
+          voice.levelGain.gain.setTargetAtTime(this.oscillatorLevel * VOICE_LEVEL_SCALE, now, 0.012);
+        }
       }
     }
     if (settings.tuneSemitones !== undefined && Number.isFinite(settings.tuneSemitones)) {
       this.tuneSemitones = Math.min(48, Math.max(-48, settings.tuneSemitones));
       const now = this.context?.currentTime ?? 0;
-      for (const [id, voice] of this.voices) {
+      for (const voice of this.voices.values()) {
         if (!voice.stopping) {
-          const midiNote = Number(id.split(":").at(-1));
-          if (Number.isFinite(midiNote)) {
-            voice.oscillator.frequency.setTargetAtTime(this.midiToFrequency(midiNote), now, 0.012);
-          }
+          voice.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote), now, 0.012);
         }
       }
     }
+  }
+
+  setAmpEnvelope(settings: Partial<AmpEnvelope>): void {
+    const next = { ...this.envelope, ...settings };
+    this.envelope = {
+      attack: this.clamp(next.attack, 0, 5),
+      decay: this.clamp(next.decay, 0, 5),
+      sustain: this.clamp(next.sustain, 0, 1),
+      release: this.clamp(next.release, 0.005, 8),
+    };
   }
 
   noteOn(id: string, midiNote: number): void {
@@ -91,34 +122,75 @@ export class AudioEngine {
       throw new Error("Power on the audio engine before playing notes.");
     }
     if (!Number.isFinite(midiNote) || midiNote < 0 || midiNote > 127) return;
+
     this.noteOff(id, 0.008);
+    const activeVoices = [...this.voices.entries()].filter(([, voice]) => !voice.stopping);
+    if (activeVoices.length >= MAX_POLYPHONY) {
+      const [oldestId] = activeVoices[0];
+      this.noteOff(oldestId, 0.018);
+    }
 
     const oscillator = this.context.createOscillator();
-    const voiceGain = this.context.createGain();
+    const envelopeGain = this.context.createGain();
+    const levelGain = this.context.createGain();
     const now = this.context.currentTime;
+    const envelope = { ...this.envelope };
+    const attackEnd = now + Math.max(0.001, envelope.attack);
+    const decayEnd = attackEnd + Math.max(0.001, envelope.decay);
+    const peak = 1;
+
     oscillator.type = this.waveform;
     oscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote), now);
-    voiceGain.gain.setValueAtTime(0.0001, now);
-    voiceGain.gain.linearRampToValueAtTime(Math.max(0.0001, this.oscillatorLevel * 0.18), now + 0.012);
-    oscillator.connect(voiceGain);
-    voiceGain.connect(this.masterGain);
-    this.voices.set(id, { oscillator, gain: voiceGain, stopping: false });
+    envelopeGain.gain.setValueAtTime(0.0001, now);
+    envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
+    envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain), decayEnd);
+    levelGain.gain.setValueAtTime(this.oscillatorLevel * VOICE_LEVEL_SCALE, now);
+
+    oscillator.connect(envelopeGain);
+    envelopeGain.connect(levelGain);
+    levelGain.connect(this.masterGain);
+
+    const voice: ActiveVoice = {
+      oscillator,
+      envelopeGain,
+      levelGain,
+      midiNote,
+      startedAt: now,
+      envelope,
+      stopping: false,
+    };
+    this.voices.set(id, voice);
     oscillator.start(now);
   }
 
-  noteOff(id: string, releaseSeconds = 0.09): void {
+  noteOff(id: string, releaseOverride?: number): void {
     const voice = this.voices.get(id);
     if (!voice || voice.stopping || !this.context) return;
     voice.stopping = true;
+
     const now = this.context.currentTime;
-    const release = Math.max(0.01, releaseSeconds);
-    voice.gain.gain.cancelScheduledValues(now);
-    voice.gain.gain.setValueAtTime(Math.max(0.0001, voice.gain.gain.value), now);
-    voice.gain.gain.exponentialRampToValueAtTime(0.0001, now + release);
-    voice.oscillator.stop(now + release + 0.015);
+    const release = this.clamp(releaseOverride ?? voice.envelope.release, 0.005, 8);
+    const elapsed = Math.max(0, now - voice.startedAt);
+    const attack = Math.max(0.001, voice.envelope.attack);
+    const decay = Math.max(0.001, voice.envelope.decay);
+    let currentLevel: number;
+    if (elapsed < attack) {
+      currentLevel = elapsed / attack;
+    } else if (elapsed < attack + decay) {
+      const decayProgress = (elapsed - attack) / decay;
+      currentLevel = 1 + (voice.envelope.sustain - 1) * decayProgress;
+    } else {
+      currentLevel = voice.envelope.sustain;
+    }
+
+    voice.envelopeGain.gain.cancelScheduledValues(now);
+    voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, currentLevel), now);
+    voice.envelopeGain.gain.exponentialRampToValueAtTime(0.0001, now + release);
+    voice.oscillator.stop(now + release + 0.02);
     voice.oscillator.onended = () => {
       voice.oscillator.disconnect();
-      voice.gain.disconnect();
+      voice.envelopeGain.disconnect();
+      voice.levelGain.disconnect();
       if (this.voices.get(id) === voice) this.voices.delete(id);
     };
   }
@@ -160,6 +232,10 @@ export class AudioEngine {
 
   private midiToFrequency(midiNote: number): number {
     return 440 * Math.pow(2, (midiNote + this.tuneSemitones - 69) / 12);
+  }
+
+  private clamp(value: number, min: number, max: number): number {
+    return Math.min(max, Math.max(min, value));
   }
 
   private applyMasterGain(): void {
