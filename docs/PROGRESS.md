@@ -143,3 +143,15 @@ GitHub file updates were committed and fetched back. A successful GitHub Actions
 - [ ] Stress-test rapid retriggers, overlapping pointer/computer-keyboard notes, repeated note IDs and polyphony in a real browser.
 - [ ] Audibly verify voice-steal transitions and absence of clicks/stuck notes.
 - [ ] Confirm TypeScript type-check and production build.
+
+
+### Block 2.13 — Oscillator tuning and pitch performance
+**Status:** Implemented and committed; CI verification pending; browser/audio verification pending.
+- [x] Separate coarse semitone tuning (±24 st in the UI) from fine tuning (±100 cents) for Oscillator A and B.
+- [x] Apply fine-tune and coarse-tune changes smoothly to active voices.
+- [x] Add global ±2-semitone pitch bend with a centre/reset control.
+- [x] Apply pitch bend to A, B and the octave-down sub source for both held and newly triggered notes.
+- [x] Keep A and B tuning independent while the global bend moves all pitched sources together.
+- [ ] Audibly verify tuning offsets, octave tracking, bend range/centre and smooth movement in a browser.
+- [ ] Test pitch bend while notes are held and during repeated note triggers.
+- [ ] Confirm TypeScript type-check and production build.
