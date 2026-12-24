@@ -28,10 +28,12 @@ interface ActiveVoice {
   oscillator: OscillatorNode;
   oscillatorB: OscillatorNode;
   subOscillator: OscillatorNode;
+  noiseSource: AudioBufferSourceNode;
   envelopeGain: GainNode;
   levelGain: GainNode;
   levelGainB: GainNode;
   subLevelGain: GainNode;
+  noiseLevelGain: GainNode;
   filter: BiquadFilterNode;
   midiNote: number;
   startedAt: number;
@@ -71,6 +73,9 @@ export class AudioEngine {
   private oscillatorBEnabled = false;
   private subLevel = 0.35;
   private subEnabled = false;
+  private noiseLevel = 0.2;
+  private noiseEnabled = false;
+  private noiseBuffer: AudioBuffer | null = null;
   private envelope: AmpEnvelope = { ...DEFAULT_ENVELOPE };
   private filterSettings: FilterSettings = { cutoff: 12000, resonance: 18, mode: "lowpass", envelope: { ...DEFAULT_FILTER_ENVELOPE }, envelopeAmount: 24 };
 
@@ -167,6 +172,16 @@ export class AudioEngine {
     }
   }
 
+  setNoiseSettings(settings: { level?: number; enabled?: boolean }): void {
+    if (settings.level !== undefined && Number.isFinite(settings.level)) this.noiseLevel = this.clamp(settings.level, 0, 1);
+    if (settings.enabled !== undefined) this.noiseEnabled = settings.enabled;
+    const now = this.context?.currentTime ?? 0;
+    for (const voice of this.voices.values()) {
+      if (voice.stopping) continue;
+      voice.noiseLevelGain.gain.setTargetAtTime(this.noiseEnabled ? this.noiseLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
+    }
+  }
+
   setFilterSettings(settings: Partial<FilterSettings>): void {
     const next = { ...this.filterSettings, ...settings };
     const incomingEnvelope = next.envelope ?? this.filterSettings.envelope;
@@ -220,10 +235,20 @@ export class AudioEngine {
     const oscillator = this.context.createOscillator();
     const oscillatorB = this.context.createOscillator();
     const subOscillator = this.context.createOscillator();
+    const noiseSource = this.context.createBufferSource();
+    if (!this.noiseBuffer) {
+      const bufferLength = this.context.sampleRate;
+      this.noiseBuffer = this.context.createBuffer(1, bufferLength, this.context.sampleRate);
+      const channel = this.noiseBuffer.getChannelData(0);
+      for (let index = 0; index < bufferLength; index += 1) channel[index] = Math.random() * 2 - 1;
+    }
+    noiseSource.buffer = this.noiseBuffer;
+    noiseSource.loop = true;
     const envelopeGain = this.context.createGain();
     const levelGain = this.context.createGain();
     const levelGainB = this.context.createGain();
     const subLevelGain = this.context.createGain();
+    const noiseLevelGain = this.context.createGain();
     const filter = this.context.createBiquadFilter();
     const now = this.context.currentTime;
     const envelope = { ...this.envelope };
@@ -250,6 +275,7 @@ export class AudioEngine {
     levelGain.gain.setValueAtTime(this.oscillatorLevel * VOICE_LEVEL_SCALE, now);
     levelGainB.gain.setValueAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now);
     subLevelGain.gain.setValueAtTime(this.subEnabled ? this.subLevel * VOICE_LEVEL_SCALE : 0, now);
+    noiseLevelGain.gain.setValueAtTime(this.noiseEnabled ? this.noiseLevel * VOICE_LEVEL_SCALE : 0, now);
     filter.type = this.filterSettings.mode;
     filter.frequency.setValueAtTime(baseCutoff, now);
     filter.frequency.linearRampToValueAtTime(peakCutoff, filterAttackEnd);
@@ -259,9 +285,11 @@ export class AudioEngine {
     oscillator.connect(levelGain);
     oscillatorB.connect(levelGainB);
     subOscillator.connect(subLevelGain);
+    noiseSource.connect(noiseLevelGain);
     levelGain.connect(envelopeGain);
     levelGainB.connect(envelopeGain);
     subLevelGain.connect(envelopeGain);
+    noiseLevelGain.connect(envelopeGain);
     envelopeGain.connect(filter);
     filter.connect(this.masterGain);
 
@@ -269,10 +297,12 @@ export class AudioEngine {
       oscillator,
       oscillatorB,
       subOscillator,
+      noiseSource,
       envelopeGain,
       levelGain,
       levelGainB,
       subLevelGain,
+      noiseLevelGain,
       filter,
       midiNote,
       startedAt: now,
@@ -288,6 +318,7 @@ export class AudioEngine {
     oscillator.start(now);
     oscillatorB.start(now);
     subOscillator.start(now);
+    noiseSource.start(now);
   }
 
   noteOff(id: string, releaseOverride?: number): void {
@@ -323,14 +354,17 @@ export class AudioEngine {
     voice.oscillator.stop(now + release + 0.02);
     voice.oscillatorB.stop(now + release + 0.02);
     voice.subOscillator.stop(now + release + 0.02);
+    voice.noiseSource.stop(now + release + 0.02);
     voice.oscillator.onended = () => {
       voice.oscillator.disconnect();
       voice.oscillatorB.disconnect();
       voice.subOscillator.disconnect();
+      voice.noiseSource.disconnect();
       voice.envelopeGain.disconnect();
       voice.levelGain.disconnect();
       voice.levelGainB.disconnect();
       voice.subLevelGain.disconnect();
+      voice.noiseLevelGain.disconnect();
       voice.filter.disconnect();
       if (this.voices.get(id) === voice) this.voices.delete(id);
     };
