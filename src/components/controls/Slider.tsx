@@ -6,6 +6,7 @@ export interface SliderProps {
   step?: number;
   unit?: string;
   onChange: (value: number) => void;
+  disabled?: boolean;
 }
 
 export function Slider({
@@ -16,12 +17,13 @@ export function Slider({
   step = 1,
   unit = "",
   onChange,
+  disabled = false,
 }: SliderProps) {
   return (
     <label className="slider-control">
       <span className="slider-heading">
         <span className="control-label">{label}</span>
-        <output className="control-value">{value}{unit}</output>
+        <output className="control-value" aria-live="off">{value}{unit}</output>
       </span>
       <input
         type="range"
@@ -29,6 +31,7 @@ export function Slider({
         max={max}
         step={step}
         value={value}
+        disabled={disabled}
         onChange={(event) => onChange(Number(event.currentTarget.value))}
         aria-label={label}
       />
