@@ -5,10 +5,10 @@ A browser-based wavetable synthesizer focused on expressive electronic sound des
 ## Project status
 
 **Current phase:** Stage 1 — Application foundation  
-**Completed:** Stage 0 documentation; Stage 1.1 scaffold; Stage 1.2 reusable controls; Stage 1.3 workspace shell  
+**Completed:** Stage 0 documentation; Stage 1.1 scaffold; Stage 1.2 controls; Stage 1.3 workspace; Stage 1.4 control hardening  
 **Default branch:** `main`
 
-This project is being developed in small, verifiable blocks. Each block must be implemented, tested, documented and committed before the next dependent block begins.
+The interface is an early prototype. Audio generation is not implemented yet, and preset names are placeholders rather than playable patches.
 
 ## Product principles
 
@@ -24,22 +24,7 @@ This project is being developed in small, verifiable blocks. Each block must be 
 - Preset selector with placeholder patch names (preset loading is not implemented).
 - Synth / Mod / FX navigation.
 - Modulation and effects sections are layout placeholders.
-- Audio engine is not connected; controls currently change interface state only.
-
-## Roadmap
-
-1. Requirements and architecture
-2. Project foundation and UI shell
-3. Audio engine foundation
-4. Keyboard and note handling
-5. Oscillators and voice architecture
-6. Envelopes and filters
-7. Wavetable system
-8. LFO and modulation
-9. Effects
-10. Presets and state persistence
-11. MIDI and WAV export
-12. Performance, compatibility and deployment
+- Controls update interface state only; the audio engine is not connected.
 
 ## Run locally
 
