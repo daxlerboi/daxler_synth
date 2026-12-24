@@ -85,6 +85,11 @@ Three main layers:
 
 The UI must not create or destroy audio nodes on every React render. UI actions call typed engine methods; engine parameter changes are scheduled using Web Audio AudioParams or messages to AudioWorklet processors.
 
+
+### Current audio foundation
+
+The initial `AudioEngine` lives in `src/audio/AudioEngine.ts`, separate from React. It creates an AudioContext only when the user activates Power On, routes a master GainNode to the context destination, supports smoothed master gain and mute, and provides a short 440 Hz test tone. Power Off closes the context. The synth oscillator/filter prototype controls are not yet wired into this engine.
+
 ### Proposed audio signal flow
 
 ```text
@@ -205,4 +210,4 @@ These decisions should be resolved only when the relevant stage begins:
 
 ## 12. Current status
 
-Stage 0 documentation baseline. No application code or audio engine has been implemented yet. Next step: Stage 1, Block 1.1 — initialize the application scaffold and verify the development/build toolchain.
+Stage 0 documentation and Stage 1 UI foundation are committed. Stage 2.1 adds the Web Audio lifecycle, master output, mute/volume and a short 440 Hz test tone. Audible and production-build verification remain pending. Next: Stage 2.2, the first playable oscillator and note lifecycle.
