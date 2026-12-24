@@ -210,13 +210,13 @@ h1 span { color: #a49eaf; }
   padding: 0;
   border: 1px solid #4b455b;
   border-radius: 50%;
-  background: conic-gradient(from 225deg, #b69aff 0deg, #b69aff calc((var(--knob-angle) + 135deg) * .75), #393442 0);
+  background: conic-gradient(from 225deg, #b69aff 0 var(--knob-progress), #393442 var(--knob-progress) 75%, transparent 75%);
   cursor: ns-resize;
   touch-action: none;
   box-shadow: 0 5px 18px rgba(0,0,0,.28), inset 0 0 0 5px #17151f;
 }
 .knob::before { content: ""; position: absolute; inset: 5px; border-radius: 50%; background: linear-gradient(145deg, #393543, #201e29); border: 1px solid #514b5e; }
-.knob-indicator { position: absolute; z-index: 1; top: 8px; left: 50%; width: 2px; height: 13px; border-radius: 2px; background: #eee7ff; transform: translateX(-50%) rotate(var(--knob-angle)); transform-origin: 50% calc((var(--knob-angle) * -1) + 16px); }
+.knob-indicator { position: absolute; z-index: 1; top: 50%; left: 50%; width: 2px; height: calc(50% - 8px); border-radius: 2px; background: #eee7ff; transform: translate(-50%, -100%) rotate(var(--knob-angle)); transform-origin: 50% 100%; }
 .knob:focus-visible, .toggle-control:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
 .select-control { display: flex; flex-direction: column; gap: 9px; }
 .select-control select { width: 100%; min-height: 38px; padding: 0 10px; color: #eeeaf6; border: 1px solid #454052; border-radius: 6px; background: #17151f; font-size: 12px; }
