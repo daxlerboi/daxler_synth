@@ -26,21 +26,27 @@
 
 ### Block 2.2 — First playable oscillator
 **Status:** Implemented and committed; production build and audible verification pending.
-- [x] Add polyphonic oscillator voices to the isolated audio engine.
-- [x] Implement note-on and note-off with short attack and release ramps.
-- [x] Implement sine, sawtooth, square and triangle oscillator types.
-- [x] Connect oscillator waveform, level and semitone tune controls to live voices.
-- [x] Add a 13-note on-screen keyboard with pointer/touch note handling.
-- [x] Add computer-keyboard mapping: A W S E D F T G Y H U J K.
+- [x] Polyphonic native oscillator voices and note-on/note-off.
+- [x] Sine, sawtooth, square and triangle waveforms.
+- [x] Live waveform, level and semitone tune controls.
+- [x] 13-note on-screen keyboard and computer-keyboard input.
 - [x] Release held computer notes on keyup and window blur.
-- [x] Release voices and close the context on Power Off.
-- [x] Keep filter controls explicitly labelled as not yet connected.
+- [ ] Verify polyphony, pitch, waveform changes and mobile touch in browser.
+
+### Block 2.3 — ADSR and voice management
+**Status:** Implemented and committed; production build and audible verification pending.
+- [x] Per-voice attack, decay, sustain and release gain automation.
+- [x] UI controls for attack (0–2000 ms), decay (0–3000 ms), sustain (0–100%) and release (5–4000 ms).
+- [x] Envelope settings are snapshotted per voice; changes affect subsequently triggered notes.
+- [x] Separate envelope and oscillator-level gain stages.
+- [x] Eight-voice polyphony cap with deterministic oldest-active-voice release.
+- [x] Voice cleanup disconnects oscillator and gain nodes after release.
+- [x] Release-all behavior remains available for blur and oscillator disable.
+- [ ] Verify envelope curves, rapid retrigger, voice stealing and no stuck notes in browser.
 - [ ] Run TypeScript type-check and production build.
-- [ ] Verify polyphony, note release, pitch, waveform changes and mobile touch in a real browser.
-- [ ] Confirm no stuck notes after tab switching, blur or Power Off.
 
 ## Verification log
-GitHub file updates were committed and fetched back. No successful CI run, local build, or real-browser audio test has been observed. The code implements the playable oscillator path, but audible behavior remains unverified until tested in a browser.
+GitHub file updates were committed and fetched back. No successful CI run, local build, or real-browser audio test has been observed. Implementation status is not a substitute for audible verification.
 
-### Next block — 2.3: Voice and envelope refinement
-Add a proper per-voice amplitude envelope with attack, decay, sustain and release controls, deterministic voice cleanup and a sensible polyphony limit. Then begin keyboard refinements and oscillator expansion.
+### Next block — 2.4: Note and keyboard hardening
+Add robust pointer cancellation and key lifecycle handling, octave controls and visual voice feedback. Then implement the first real filter stage.
