@@ -36,7 +36,7 @@ Use headphones and start with a low master level.
 - Dedicated sine sub oscillator fixed one octave below Oscillator A, with independent level and enable controls; disabled by default.
 - Per-voice looped white-noise source with independent level and enable controls; disabled by default.
 - Sine, sawtooth, square and triangle waveforms.
-- Live oscillator waveform, level and semitone tune settings.
+- Live oscillator waveform, level, enable and semitone tune settings. B, Sub and Noise can play without A when enabled with a non-zero level.
 - Thirty-six chromatic on-screen notes across three octaves, octave shifting and computer-keyboard input.
 - Per-voice attack, decay, sustain and release envelope.
 - Eight-voice cap with oldest-active-voice release and node cleanup.
