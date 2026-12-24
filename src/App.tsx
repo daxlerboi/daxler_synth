@@ -56,6 +56,9 @@ export default function App() {
   const [tune, setTune] = useState(0);
   const [fineTune, setFineTune] = useState(0);
   const [pitchBend, setPitchBend] = useState(0);
+  const [unisonVoices, setUnisonVoices] = useState(1);
+  const [unisonDetune, setUnisonDetune] = useState(18);
+  const [unisonWidth, setUnisonWidth] = useState(65);
   const [octaveShift, setOctaveShift] = useState(0);
   const [attack, setAttack] = useState(12);
   const [decay, setDecay] = useState(180);
@@ -75,11 +78,11 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, fineTune, pitchBend, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
+  settingsRef.current = { waveform, level, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
   const startNote = (id: string, midi: number) => {
     try {
@@ -96,6 +99,7 @@ export default function App() {
       engine.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
       engine.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
       engine.setPitchBend(current.pitchBend);
+      engine.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
       engine.noteOn(id, midi);
@@ -235,6 +239,12 @@ export default function App() {
     engineRef.current?.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
   };
 
+  const syncUnisonSettings = (next: { unisonVoices?: number; unisonDetune?: number; unisonWidth?: number }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    engineRef.current?.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
+  };
+
   const syncPitchBend = (value: number) => {
     setPitchBend(value);
     settingsRef.current = { ...settingsRef.current, pitchBend: value };
@@ -332,6 +342,16 @@ export default function App() {
               </div>
               <Slider label="GLOBAL PITCH BEND" value={pitchBend} min={-2} max={2} step={0.01} unit=" st" onChange={syncPitchBend} disabled={audioStatus !== "ready"} />
               <p className="panel-note">A ±2-semitone bend affects Oscillator A, B and Sub in real time. Fine tuning is measured in cents.</p>
+            </section>
+
+            <section className="unison-panel" aria-label="Unison and detune controls">
+              <div className="unison-heading"><div><span className="panel-index">OSCILLATOR A / WIDTH</span><h2>UNISON &amp; DETUNE</h2></div><span className="module-status">LIVE · NEW NOTES FOR VOICE COUNT</span></div>
+              <div className="unison-controls">
+                <Slider label="UNISON VOICES" value={unisonVoices} min={1} max={7} step={2} unit=" voices" onChange={(value) => { setUnisonVoices(value); syncUnisonSettings({ unisonVoices: value }); }} />
+                <Knob label="DETUNE" value={unisonDetune} min={0} max={50} unit=" ct" size={68} onChange={(value) => { setUnisonDetune(value); syncUnisonSettings({ unisonDetune: value }); }} />
+                <Knob label="STEREO WIDTH" value={unisonWidth} min={0} max={100} unit="%" size={68} onChange={(value) => { setUnisonWidth(value); syncUnisonSettings({ unisonWidth: value }); }} />
+              </div>
+              <p className="panel-note">Up to 7 detuned A oscillators per note, spread across the stereo field. Gain is compensated by 1/√N. Voice-count changes apply to newly played notes; detune and width update active notes.</p>
             </section>
 
             <div className="panel-heading workspace-panel-heading">
