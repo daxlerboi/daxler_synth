@@ -24,7 +24,8 @@ const presetOptions = [
 
 const computerKeys: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
 const noteNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-const pianoNotes = Array.from({ length: 13 }, (_, offset) => ({ midi: 48 + offset, name: `${noteNames[offset % 12]}${Math.floor((48 + offset) / 12) - 1}`, black: [1, 3, 6, 8, 10].includes(offset % 12) }));
+const pianoOffsets = Array.from({ length: 36 }, (_, offset) => offset);
+const makeNoteName = (midi: number) => `${noteNames[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
 const tabs: { id: WorkspaceTab; label: string; number: string }[] = [
   { id: "synth", label: "SYNTH", number: "01" },
@@ -38,6 +39,7 @@ export default function App() {
   const [waveform, setWaveform] = useState<WaveformType>("saw");
   const [level, setLevel] = useState(75);
   const [tune, setTune] = useState(0);
+  const [octaveShift, setOctaveShift] = useState(0);
   const [attack, setAttack] = useState(12);
   const [decay, setDecay] = useState(180);
   const [sustain, setSustain] = useState(72);
@@ -52,6 +54,7 @@ export default function App() {
   const engineRef = useRef<AudioEngine | null>(null);
   const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release });
   const pressedKeyboardRef = useRef(new Set<string>());
+  const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
   settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release };
 
@@ -63,7 +66,8 @@ export default function App() {
       engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.noteOn(id, midi);
-      setPressedMidiNotes((notes) => notes.includes(midi) ? notes : [...notes, midi]);
+      activeNoteIdsRef.current.set(id, midi);
+      setPressedMidiNotes([...new Set(activeNoteIdsRef.current.values())]);
       setAudioError("");
     } catch (error) {
       setAudioError(error instanceof Error ? error.message : "Could not start oscillator voice.");
@@ -72,7 +76,8 @@ export default function App() {
 
   const endNote = (id: string, midi: number) => {
     engineRef.current?.noteOff(id);
-    setPressedMidiNotes((notes) => notes.filter((note) => note !== midi));
+    activeNoteIdsRef.current.delete(id);
+    setPressedMidiNotes([...new Set(activeNoteIdsRef.current.values())]);
   };
 
   const getEngine = () => {
@@ -85,6 +90,7 @@ export default function App() {
       try {
         await engineRef.current?.stop();
         pressedKeyboardRef.current.clear();
+        activeNoteIdsRef.current.clear();
         setPressedMidiNotes([]);
         setAudioStatus("offline");
         setAudioError("");
@@ -127,26 +133,27 @@ export default function App() {
       const offset = computerKeys[key];
       if (offset === undefined) return;
       event.preventDefault();
-      const id = `kbd:${key}:${48 + offset}`;
+      const midi = 48 + octaveShift * 12 + offset;
+      const id = `kbd:${key}:${midi}`;
       if (pressedKeyboardRef.current.has(id)) return;
       pressedKeyboardRef.current.add(id);
-      startNote(id, 48 + offset);
+      startNote(id, midi);
     };
     const onKeyUp = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
       const offset = computerKeys[key];
       if (offset === undefined) return;
-      const id = `kbd:${key}:${48 + offset}`;
-      if (!pressedKeyboardRef.current.delete(id)) return;
-      endNote(id, 48 + offset);
+      const matchingId = [...pressedKeyboardRef.current].find((id) => id.startsWith(`kbd:${key}:`));
+      if (!matchingId) return;
+      pressedKeyboardRef.current.delete(matchingId);
+      const midi = Number(matchingId.split(":").at(-1));
+      endNote(matchingId, midi);
     };
     const releaseAll = () => {
-      for (const id of pressedKeyboardRef.current) {
-        const midi = Number(id.split(":").at(-1));
-        engineRef.current?.noteOff(id);
-        setPressedMidiNotes((notes) => notes.filter((note) => note !== midi));
-      }
+      for (const id of pressedKeyboardRef.current) engineRef.current?.noteOff(id);
       pressedKeyboardRef.current.clear();
+      activeNoteIdsRef.current.clear();
+      setPressedMidiNotes([]);
       engineRef.current?.releaseAllNotes();
     };
     window.addEventListener("keydown", onKeyDown);
@@ -158,7 +165,7 @@ export default function App() {
       window.removeEventListener("blur", releaseAll);
       releaseAll();
     };
-  }, [audioStatus]);
+  }, [audioStatus, octaveShift]);
 
   const syncEnvelopeSettings = (next: { attack?: number; decay?: number; sustain?: number; release?: number }) => {
     const current = { ...settingsRef.current, ...next };
@@ -170,6 +177,15 @@ export default function App() {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
     engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
+  };
+
+  const changeOctave = (direction: number) => {
+    setOctaveShift((current) => Math.min(2, Math.max(-2, current + direction)));
+    for (const id of pressedKeyboardRef.current) engineRef.current?.noteOff(id);
+    pressedKeyboardRef.current.clear();
+    engineRef.current?.releaseAllNotes();
+    activeNoteIdsRef.current.clear();
+    setPressedMidiNotes([]);
   };
 
   const handleMasterVolume = (value: number) => {
@@ -249,7 +265,7 @@ export default function App() {
             {audioError && <p className="audio-error" role="alert">{audioError}</p>}
             <div className="panel-heading workspace-panel-heading">
               <div><span className="panel-index">A / 01</span><h2>OSCILLATOR A</h2></div>
-              <Toggle label="Enabled" checked={oscillatorEnabled} onChange={(enabled) => { setOscillatorEnabled(enabled); if (!enabled) { engineRef.current?.releaseAllNotes(); pressedKeyboardRef.current.clear(); setPressedMidiNotes([]); } }} />
+              <Toggle label="Enabled" checked={oscillatorEnabled} onChange={(enabled) => { setOscillatorEnabled(enabled); if (!enabled) { engineRef.current?.releaseAllNotes(); pressedKeyboardRef.current.clear(); activeNoteIdsRef.current.clear(); setPressedMidiNotes([]); } }} />
             </div>
             <div className="workspace-grid">
               <section className="instrument-panel oscillator-panel">
@@ -287,11 +303,16 @@ export default function App() {
               <p className="panel-note">ADSR shapes each note independently. Changes apply to notes triggered after the adjustment.</p>
             </section>
             <section className="keyboard-panel" aria-label="Playable keyboard">
-              <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
-              <div className="piano-keys">{pianoNotes.map((note) => (
-                <button key={note.midi} type="button" className={`piano-key ${note.black ? "black" : "white"} ${pressedMidiNotes.includes(note.midi) ? "pressed" : ""}`} aria-label={`Play ${note.name}`} aria-pressed={pressedMidiNotes.includes(note.midi)} disabled={audioStatus !== "ready" || !oscillatorEnabled} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${note.midi}`, note.midi); }} onPointerUp={() => endNote(`pointer:${note.midi}`, note.midi)} onPointerCancel={() => endNote(`pointer:${note.midi}`, note.midi)} onLostPointerCapture={() => endNote(`pointer:${note.midi}`, note.midi)}>{note.name}</button>
-              ))}</div>
-              <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release to stop it." : "Power on the audio engine to play notes."}</p>
+              <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD · 3 OCTAVES</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
+              <div className="keyboard-toolbar"><div className="octave-controls"><button type="button" onClick={() => changeOctave(-1)} disabled={octaveShift <= -2}>− OCTAVE</button><span>OCTAVE SHIFT {octaveShift > 0 ? `+${octaveShift}` : octaveShift}</span><button type="button" onClick={() => changeOctave(1)} disabled={octaveShift >= 2}>+ OCTAVE</button></div><span className="active-voice-count">{pressedMidiNotes.length} ACTIVE {pressedMidiNotes.length === 1 ? "NOTE" : "NOTES"}</span></div>
+              <div className="piano-scroll"><div className="piano-keys">{pianoOffsets.map((offset) => {
+                const midi = 36 + octaveShift * 12 + offset;
+                const black = [1, 3, 6, 8, 10].includes(offset % 12);
+                const name = makeNoteName(midi);
+                const active = pressedMidiNotes.includes(midi);
+                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !oscillatorEnabled} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)}>{name}</button>;
+              })}</div></div>
+              <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all three octaves." : "Power on the audio engine to play notes."}</p>
             </section>
             <div className="module-placeholder-row">
               <div><span className="panel-index">C / 03</span><strong>OSCILLATOR B</strong><small>SECOND SOURCE · COMING NEXT</small></div>
