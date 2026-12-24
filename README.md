@@ -54,6 +54,7 @@ npm run preview
 
 - [Technical specification](docs/TECHNICAL_SPEC.md)
 - [Development workflow](docs/DEVELOPMENT_WORKFLOW.md)
+- [Implementation progress](docs/PROGRESS.md)
 
 ## Development status
 
