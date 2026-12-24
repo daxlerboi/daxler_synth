@@ -5,7 +5,7 @@ A browser-based synthesizer for expressive electronic sound design, initially fo
 ## Project status
 
 **Current phase:** Stage 2 — Audio engine  
-**Implemented:** Web Audio lifecycle and master output; polyphonic basic oscillator; live waveform, level and tune controls; on-screen and computer-keyboard input; per-voice ADSR envelope; eight-voice polyphony limit and voice cleanup; three-octave keyboard with octave shifting and hardened pointer/note tracking; per-voice low-pass/high-pass/band-pass filters with live cutoff and resonance.
+**Implemented:** Web Audio lifecycle and master output; polyphonic basic oscillator; live waveform, level and tune controls; on-screen and computer-keyboard input; per-voice ADSR envelope; eight-voice polyphony limit and voice cleanup; three-octave keyboard with octave shifting and hardened pointer/note tracking; per-voice low-pass/high-pass/band-pass filters with live cutoff/resonance and bipolar filter ADSR modulation.
 
 The current oscillator and native filter are playable foundations, not the finished wavetable instrument. Modulation, effects and real preset loading are not connected yet. Production build and audible browser verification remain pending.
 
