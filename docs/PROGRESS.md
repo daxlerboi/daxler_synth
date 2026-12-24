@@ -14,63 +14,34 @@
 
 **Status:** UI implementation blocks 1.1–1.4 committed; automated and browser verification still pending.
 
-### Block 1.1 — Application scaffold
+- [x] Vite + React + TypeScript scaffold and responsive workspace.
+- [x] Reusable knobs, sliders, toggles, selectors and waveform preview.
+- [x] Synth / Mod / FX navigation and preset placeholder selector.
+- [x] Basic accessibility and pointer interaction hardening.
+- [ ] Confirm production build and type-check.
+- [ ] Verify controls and responsive layout in a real browser.
 
-**Status:** Files committed; build not yet independently verified.
+## Stage 2 — Audio engine foundation
 
-- [x] Vite + React + TypeScript project configuration.
-- [x] HTML entry point and React bootstrap.
-- [x] Initial responsive application shell.
-- [x] Git ignore rules.
-- [x] GitHub Actions build workflow added.
-- [ ] Confirm a successful CI build.
+### Block 2.1 — Web Audio lifecycle and master output
 
-### Block 1.2 — Reusable UI primitives
+**Status:** Implemented and committed; audible browser verification pending.
 
-**Status:** Initial implementation committed; manual browser verification pending.
-
-- [x] Rotary knob with pointer drag and keyboard controls.
-- [x] Parameter slider.
-- [x] Accessible toggle switch.
-- [x] Select/dropdown control.
-- [x] Waveform preview display.
-- [x] Integrate controls into a prototype oscillator/filter workspace.
-- [x] Add responsive styling.
-- [ ] Run production build and type-check.
-- [ ] Verify controls in a real browser, including touch interaction.
-- [ ] Confirm keyboard accessibility and visual states.
-
-### Block 1.3 — Workspace layout and navigation
-
-**Status:** Implemented and committed; browser/build verification pending.
-
-- [x] Persistent synthesizer header and audio-engine status.
-- [x] Preset strip with selectable placeholder patch names.
-- [x] Synth / Mod / FX navigation with active states.
-- [x] Main oscillator and filter instrument grid.
-- [x] Planned modulation and effects module placeholders.
-- [x] Responsive layout for narrow screens.
-- [x] Keep non-audio modules labelled as prototypes/planned.
-- [ ] Run production build and type-check.
-- [ ] Verify navigation and responsive layout in a real browser.
-
-### Block 1.4 — UI integration and quality pass
-
-**Status:** Component hardening committed; full build and browser QA pending.
-
-- [x] Make knob drag cleanup robust across pointer up/cancel/lost capture.
-- [x] Add step snapping with decimal precision handling.
-- [x] Improve knob accessible label association and disabled support.
-- [x] Improve toggle accessible naming and disabled support.
-- [x] Add slider disabled support.
-- [ ] Run production build and type-check.
-- [ ] Verify touch dragging, keyboard adjustment, and mobile layout in a real browser.
-- [ ] Record a successful CI run.
+- [x] Add an isolated AudioEngine class outside React components.
+- [x] Create/resume AudioContext only from the explicit Power On user action.
+- [x] Route audio through a dedicated master GainNode to the destination.
+- [x] Add smoothed master volume and mute controls.
+- [x] Add a short, low-level 440 Hz test tone to verify the output graph.
+- [x] Add engine status, startup error feedback and Power Off cleanup.
+- [x] Keep oscillator/filter UI parameters explicitly disconnected from the audio engine.
+- [ ] Verify audible test tone in a supported browser and on a real device.
+- [ ] Confirm engine stop/restart and mute/volume behaviour.
+- [ ] Confirm production build and type-check.
 
 ## Verification log
 
-No successful CI run or local production build has been observed. GitHub file commits and fetch-back checks confirm repository writes only; they do not prove the project compiles or behaves correctly in a browser.
+Repository writes were committed and fetched back. No successful CI run, local production build, or real-browser audio test has been observed. The test-tone implementation is present, but do not claim it has been heard until manually verified.
 
-### Next stage — Stage 2: Audio engine foundation
+### Next block — 2.2: First playable oscillator
 
-Before synthesis controls are connected, create an isolated Web Audio engine with explicit lifecycle management, user-gesture startup, master output, and safe disposal. Keep React out of DSP and do not claim audible features until tested.
+Build a minimal voice path that creates and releases an oscillator through the engine, then connect waveform, tune and level controls. Add note-on/note-off handling only after the engine lifecycle is verified.
