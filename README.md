@@ -4,7 +4,8 @@ A browser-based wavetable synthesizer focused on expressive electronic sound des
 
 ## Project status
 
-**Current phase:** Stage 0 — Product requirements and technical architecture  
+**Current phase:** Stage 1 — Application foundation  
+**Completed:** Stage 0 documentation baseline; Stage 1 initial Vite/React/TypeScript scaffold  
 **Default branch:** `main`
 
 This project is being developed in small, verifiable blocks. Each block must be implemented, tested, documented and committed before the next dependent block begins.
@@ -32,6 +33,23 @@ This project is being developed in small, verifiable blocks. Each block must be 
 11. MIDI and WAV export
 12. Performance, compatibility and deployment
 
+## Run locally
+
+Requirements: Node.js 18 or newer and npm.
+
+```bash
+npm install
+npm run dev
+```
+
+Production verification:
+
+```bash
+npm run typecheck
+npm run build
+npm run preview
+```
+
 ## Documentation
 
 - [Technical specification](docs/TECHNICAL_SPEC.md)
@@ -39,4 +57,4 @@ This project is being developed in small, verifiable blocks. Each block must be 
 
 ## Development status
 
-No synthesizer functionality has been implemented yet. The repository currently contains the planning baseline; implementation starts with the project scaffold after the architecture is reviewed.
+The repository contains the project specification, development workflow, initial Vite configuration and a responsive React application shell. The audio engine has not been implemented yet. The next block is reusable UI primitives and the initial workspace layout.
