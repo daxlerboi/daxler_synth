@@ -5,9 +5,9 @@ A browser-based synthesizer for expressive electronic sound design, initially fo
 ## Project status
 
 **Current phase:** Stage 2 — Audio engine  
-**Implemented:** Web Audio lifecycle and master output; polyphonic basic oscillator; live waveform, level and tune controls; on-screen and computer-keyboard input; per-voice ADSR envelope; eight-voice polyphony limit and voice cleanup; three-octave keyboard with octave shifting and hardened pointer/note tracking.
+**Implemented:** Web Audio lifecycle and master output; polyphonic basic oscillator; live waveform, level and tune controls; on-screen and computer-keyboard input; per-voice ADSR envelope; eight-voice polyphony limit and voice cleanup; three-octave keyboard with octave shifting and hardened pointer/note tracking; per-voice low-pass/high-pass/band-pass filters with live cutoff and resonance.
 
-The current oscillator is a playable foundation, not the finished wavetable instrument. Filter, modulation, effects and real preset loading are not connected yet. Production build and audible browser verification remain pending.
+The current oscillator and native filter are playable foundations, not the finished wavetable instrument. Modulation, effects and real preset loading are not connected yet. Production build and audible browser verification remain pending.
 
 ## Play locally
 
@@ -36,7 +36,7 @@ Use headphones and start with a low master level.
 - Thirty-six chromatic on-screen notes across three octaves, octave shifting and computer-keyboard input.
 - Per-voice attack, decay, sustain and release envelope.
 - Eight-voice cap with oldest-active-voice release and node cleanup.
-- Explicitly unimplemented: filter, modulation, effects, real preset loading, MIDI and WAV export.
+- Per-voice native Biquad filters with low-pass, high-pass and band-pass modes; smoothed cutoff and resonance controls.\n- Explicitly unimplemented: modulation, effects, real preset loading, MIDI and WAV export.
 
 ## Documentation
 
