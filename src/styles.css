@@ -197,3 +197,21 @@
 .noise-readout { display: flex; flex-direction: column; gap: 6px; }
 .noise-readout strong { color: #d7c3ff; font: 16px "DM Mono", monospace; letter-spacing: .04em; }
 .noise-readout span { color: #777481; font: 8px "DM Mono", monospace; letter-spacing: .08em; }
+
+
+/* Stage 2.13 — oscillator tuning and performance pitch */
+.pitch-control-panel {
+  display: grid; grid-template-columns: 1fr; gap: 11px;
+  margin-bottom: 22px; padding: 15px 17px; border: 1px solid #3c354c;
+  border-radius: 8px; background: rgba(35,29,48,.62);
+}
+.pitch-control-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pitch-control-heading > div { display: flex; flex-direction: column; gap: 6px; }
+.pitch-control-heading strong { font: 10px "DM Mono", monospace; letter-spacing: .08em; }
+.pitch-reset-button {
+  min-height: 28px; padding: 0 10px; border: 1px solid #51465f; border-radius: 4px;
+  background: #211d2b; color: #d5c8e8; font: 8px "DM Mono", monospace; cursor: pointer;
+}
+.pitch-reset-button:hover { background: #342a45; }
+.pitch-reset-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.pitch-control-panel .panel-note { margin: 0; }
