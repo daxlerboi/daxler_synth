@@ -46,7 +46,7 @@
 - [ ] Run TypeScript type-check and production build.
 
 ## Verification log
-GitHub file updates were committed and fetched back. No successful CI run, local build, or real-browser audio test has been observed. Implementation status is not a substitute for audible verification.
+GitHub file updates were committed and fetched back. A successful GitHub Actions build was observed for Stage 2.7. Stage 2.8 build and real-browser audio verification are pending. Implementation status is not a substitute for audible verification.
 
 ### Block 2.4 — Note and keyboard hardening
 **Status:** Implemented and committed; build and real-device input verification pending.
@@ -91,5 +91,15 @@ GitHub file updates were committed and fetched back. No successful CI run, local
 - [ ] Run TypeScript type-check and production build.
 - [ ] Audibly verify A-only, B-only, layered waveforms, tuning intervals, note release and polyphony in a browser.
 
-### Next block — 2.8: Sub oscillator
-Add a dedicated octave-down source with level and enable controls, then verify low-frequency headroom and voice mix behaviour.
+### Block 2.8 — Sub oscillator
+**Status:** Implemented and committed; production build and audible verification pending.
+- [x] Add a dedicated sine sub source tuned exactly one octave below each played note.
+- [x] Add independent sub level and enable controls; disabled by default.
+- [x] Mix the sub source into the shared per-voice amp envelope and filter.
+- [x] Smooth live sub-level and enable changes on active voices.
+- [x] Stop and disconnect the sub oscillator and gain node during voice cleanup.
+- [ ] Run TypeScript type-check and production build.
+- [ ] Audibly verify low-frequency headroom, note tracking, release and polyphonic mix behaviour.
+
+### Next block — 2.9: Noise source
+Add a controllable noise generator with level and enable controls, then validate its lifecycle and mix behaviour.
