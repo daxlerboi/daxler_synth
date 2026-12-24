@@ -74,7 +74,7 @@ export default function App() {
     }
   };
 
-  const endNote = (id: string, midi: number) => {
+  const endNote = (id: string) => {
     engineRef.current?.noteOff(id);
     activeNoteIdsRef.current.delete(id);
     setPressedMidiNotes([...new Set(activeNoteIdsRef.current.values())]);
@@ -147,7 +147,7 @@ export default function App() {
       if (!matchingId) return;
       pressedKeyboardRef.current.delete(matchingId);
       const midi = Number(matchingId.split(":").at(-1));
-      endNote(matchingId, midi);
+      endNote(matchingId);
     };
     const releaseAll = () => {
       for (const id of pressedKeyboardRef.current) engineRef.current?.noteOff(id);
@@ -310,7 +310,7 @@ export default function App() {
                 const black = [1, 3, 6, 8, 10].includes(offset % 12);
                 const name = makeNoteName(midi);
                 const active = pressedMidiNotes.includes(midi);
-                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !oscillatorEnabled} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)}>{name}</button>;
+                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !oscillatorEnabled} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`, midi)}>{name}</button>;
               })}</div></div>
               <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all three octaves." : "Power on the audio engine to play notes."}</p>
             </section>
