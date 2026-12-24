@@ -130,3 +130,21 @@
   .piano-keys { gap: 2px; min-height: 88px; }
   .piano-key { padding-bottom: 6px; font-size: 7px; }
 }
+
+
+/* Stage 2.3 — per-voice amplitude envelope */
+.envelope-panel {
+  margin-top: 14px; padding: 18px; border: 1px solid #3b3548;
+  border-radius: 8px; background: rgba(24,22,32,.68);
+}
+.envelope-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 20px; }
+.envelope-heading > div { display: flex; flex-direction: column; gap: 6px; }
+.envelope-heading h2 { margin: 0; font-size: 11px; letter-spacing: .12em; }
+.envelope-controls { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); justify-items: center; gap: 14px; }
+.envelope-controls .knob-control { align-items: center; }
+.envelope-panel .panel-note { margin: 16px 0 0; }
+@media (max-width: 540px) {
+  .envelope-panel { padding: 13px 10px; }
+  .envelope-controls { grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: 20px; }
+  .envelope-heading { align-items: flex-start; flex-direction: column; }
+}
