@@ -121,4 +121,12 @@ GitHub file updates were committed and fetched back. A successful GitHub Actions
 - [x] Disconnect the new per-voice mix stage during voice cleanup.
 - [ ] Audibly verify solo/layered source loudness, transient behavior and polyphonic headroom in a browser; this compressor is not a brickwall limiter.
 
-### Next block — 2.11: Oscillator source controls and voice behavior review
+### Block 2.11 — Oscillator source independence and voice behavior
+**Status:** Implemented and committed; build and browser audio verification pending.
+- [x] Remove an unused compressor reference identified by the Stage 2.10 CI type-check.
+- [x] Make Oscillator A's enable state a true source mute in the audio engine.
+- [x] Allow B, Sub or Noise to play when A is disabled, provided at least one enabled source has a non-zero level.
+- [x] Keep the keyboard available only when at least one source can produce signal.
+- [x] Apply A enable/disable changes live with smoothed gain rather than unnecessarily releasing all held notes.
+- [ ] Verify A-only, B-only, Sub-only and Noise-only patches, toggling while held, repeated notes and polyphony in a browser.
+- [ ] Confirm TypeScript type-check and production build.
