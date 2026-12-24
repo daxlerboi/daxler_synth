@@ -62,12 +62,12 @@ const VOICE_LEVEL_SCALE = 0.18;
 export class AudioEngine {
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
-  private safetyCompressor: DynamicsCompressorNode | null = null;
   private masterVolume = 0.75;
   private muted = false;
   private voices = new Map<string, ActiveVoice>();
   private waveform: OscillatorWaveform = "sawtooth";
   private oscillatorLevel = 0.75;
+  private oscillatorEnabled = true;
   private tuneSemitones = 0;
   private oscillatorBWaveform: OscillatorWaveform = "sine";
   private oscillatorBLevel = 0.5;
@@ -107,7 +107,6 @@ export class AudioEngine {
       safetyCompressor.connect(context.destination);
       this.context = context;
       this.masterGain = masterGain;
-      this.safetyCompressor = safetyCompressor;
     }
     if (this.context.state !== "running") await this.context.resume();
     if (this.context.state !== "running") {
@@ -130,6 +129,7 @@ export class AudioEngine {
     waveform?: OscillatorWaveform;
     level?: number;
     tuneSemitones?: number;
+    enabled?: boolean;
   }): void {
     if (settings.waveform) {
       this.waveform = settings.waveform;
@@ -142,7 +142,17 @@ export class AudioEngine {
       const now = this.context?.currentTime ?? 0;
       for (const voice of this.voices.values()) {
         if (!voice.stopping) {
-          voice.levelGain.gain.setTargetAtTime(this.oscillatorLevel * VOICE_LEVEL_SCALE, now, 0.012);
+          voice.levelGain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
+          this.updateVoiceMixGain(voice, now);
+        }
+      }
+    }
+    if (settings.enabled !== undefined) this.oscillatorEnabled = settings.enabled;
+    if (settings.enabled !== undefined || settings.level !== undefined) {
+      const now = this.context?.currentTime ?? 0;
+      for (const voice of this.voices.values()) {
+        if (!voice.stopping) {
+          voice.levelGain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
           this.updateVoiceMixGain(voice, now);
         }
       }
@@ -287,7 +297,7 @@ export class AudioEngine {
     envelopeGain.gain.setValueAtTime(0.0001, now);
     envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
     envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain), decayEnd);
-    levelGain.gain.setValueAtTime(this.oscillatorLevel * VOICE_LEVEL_SCALE, now);
+    levelGain.gain.setValueAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE : 0, now);
     levelGainB.gain.setValueAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now);
     subLevelGain.gain.setValueAtTime(this.subEnabled ? this.subLevel * VOICE_LEVEL_SCALE : 0, now);
     noiseLevelGain.gain.setValueAtTime(this.noiseEnabled ? this.noiseLevel * VOICE_LEVEL_SCALE : 0, now);
@@ -421,12 +431,11 @@ export class AudioEngine {
     this.voices.clear();
     this.context = null;
     this.masterGain = null;
-    this.safetyCompressor = null;
     if (context && context.state !== "closed") await context.close();
   }
 
   private sourceMixCompensation(): number {
-    const squared = this.oscillatorLevel ** 2
+    const squared = (this.oscillatorEnabled ? this.oscillatorLevel : 0) ** 2
       + (this.oscillatorBEnabled ? this.oscillatorBLevel ** 2 : 0)
       + (this.subEnabled ? this.subLevel ** 2 : 0)
       + (this.noiseEnabled ? this.noiseLevel ** 2 : 0);
