@@ -215,3 +215,19 @@
 .pitch-reset-button:hover { background: #342a45; }
 .pitch-reset-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
 .pitch-control-panel .panel-note { margin: 0; }
+
+
+/* Stage 2.14 — unison and stereo detune */
+.unison-panel { margin: 0 0 20px; padding: 18px; border: 1px solid #493b5b; border-radius: 8px; background: linear-gradient(110deg, rgba(69,52,97,.18), rgba(24,22,32,.72)); }
+.unison-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 18px; }
+.unison-heading > div { display: flex; flex-direction: column; gap: 6px; }
+.unison-heading h2 { margin: 0; font-size: 11px; letter-spacing: .12em; }
+.unison-controls { display: grid; grid-template-columns: minmax(180px, 1.3fr) repeat(2, minmax(90px, .7fr)); align-items: center; gap: 22px; }
+.unison-controls .knob-control { align-items: center; }
+.unison-panel .panel-note { margin: 16px 0 0; }
+@media (max-width: 540px) {
+  .unison-panel { padding: 13px 10px; }
+  .unison-heading { align-items: flex-start; flex-direction: column; }
+  .unison-controls { grid-template-columns: 1fr 1fr; gap: 18px 10px; }
+  .unison-controls .slider-control { grid-column: 1 / -1; }
+}
