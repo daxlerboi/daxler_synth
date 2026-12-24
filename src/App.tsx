@@ -210,7 +210,7 @@ export default function App() {
   const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number; enabled?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
-    engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
+    engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune, enabled: current.enabled });
   };
 
   const syncOscillatorBSettings = (next: { waveformB?: WaveformType; levelB?: number; tuneB?: number; oscillatorBEnabled?: boolean }) => {
