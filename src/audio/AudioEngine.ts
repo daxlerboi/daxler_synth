@@ -30,6 +30,7 @@ interface ActiveVoice {
   subOscillator: OscillatorNode;
   noiseSource: AudioBufferSourceNode;
   envelopeGain: GainNode;
+  sourceMixGain: GainNode;
   levelGain: GainNode;
   levelGainB: GainNode;
   subLevelGain: GainNode;
@@ -61,6 +62,7 @@ const VOICE_LEVEL_SCALE = 0.18;
 export class AudioEngine {
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private safetyCompressor: DynamicsCompressorNode | null = null;
   private masterVolume = 0.75;
   private muted = false;
   private voices = new Map<string, ActiveVoice>();
@@ -94,10 +96,18 @@ export class AudioEngine {
     if (!this.context || this.context.state === "closed") {
       const context = new AudioContext();
       const masterGain = context.createGain();
+      const safetyCompressor = context.createDynamicsCompressor();
       masterGain.gain.value = this.muted ? 0 : this.masterVolume;
-      masterGain.connect(context.destination);
+      safetyCompressor.threshold.value = -3;
+      safetyCompressor.knee.value = 0;
+      safetyCompressor.ratio.value = 20;
+      safetyCompressor.attack.value = 0.003;
+      safetyCompressor.release.value = 0.12;
+      masterGain.connect(safetyCompressor);
+      safetyCompressor.connect(context.destination);
       this.context = context;
       this.masterGain = masterGain;
+      this.safetyCompressor = safetyCompressor;
     }
     if (this.context.state !== "running") await this.context.resume();
     if (this.context.state !== "running") {
@@ -133,6 +143,7 @@ export class AudioEngine {
       for (const voice of this.voices.values()) {
         if (!voice.stopping) {
           voice.levelGain.gain.setTargetAtTime(this.oscillatorLevel * VOICE_LEVEL_SCALE, now, 0.012);
+          this.updateVoiceMixGain(voice, now);
         }
       }
     }
@@ -159,6 +170,7 @@ export class AudioEngine {
       voice.oscillatorB.type = this.oscillatorBWaveform;
       voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.oscillatorBTuneSemitones), now, 0.012);
       voice.levelGainB.gain.setTargetAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
+      this.updateVoiceMixGain(voice, now);
     }
   }
 
@@ -169,6 +181,7 @@ export class AudioEngine {
     for (const voice of this.voices.values()) {
       if (voice.stopping) continue;
       voice.subLevelGain.gain.setTargetAtTime(this.subEnabled ? this.subLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
+      this.updateVoiceMixGain(voice, now);
     }
   }
 
@@ -179,6 +192,7 @@ export class AudioEngine {
     for (const voice of this.voices.values()) {
       if (voice.stopping) continue;
       voice.noiseLevelGain.gain.setTargetAtTime(this.noiseEnabled ? this.noiseLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
+      this.updateVoiceMixGain(voice, now);
     }
   }
 
@@ -245,6 +259,7 @@ export class AudioEngine {
     noiseSource.buffer = this.noiseBuffer;
     noiseSource.loop = true;
     const envelopeGain = this.context.createGain();
+    const sourceMixGain = this.context.createGain();
     const levelGain = this.context.createGain();
     const levelGainB = this.context.createGain();
     const subLevelGain = this.context.createGain();
@@ -286,10 +301,11 @@ export class AudioEngine {
     oscillatorB.connect(levelGainB);
     subOscillator.connect(subLevelGain);
     noiseSource.connect(noiseLevelGain);
-    levelGain.connect(envelopeGain);
-    levelGainB.connect(envelopeGain);
-    subLevelGain.connect(envelopeGain);
-    noiseLevelGain.connect(envelopeGain);
+    levelGain.connect(sourceMixGain);
+    levelGainB.connect(sourceMixGain);
+    subLevelGain.connect(sourceMixGain);
+    noiseLevelGain.connect(sourceMixGain);
+    sourceMixGain.connect(envelopeGain);
     envelopeGain.connect(filter);
     filter.connect(this.masterGain);
 
@@ -299,6 +315,7 @@ export class AudioEngine {
       subOscillator,
       noiseSource,
       envelopeGain,
+      sourceMixGain,
       levelGain,
       levelGainB,
       subLevelGain,
@@ -314,6 +331,7 @@ export class AudioEngine {
       filterReleaseStartAmount: 0,
       stopping: false,
     };
+    sourceMixGain.gain.setValueAtTime(this.sourceMixCompensation(), now);
     this.voices.set(id, voice);
     oscillator.start(now);
     oscillatorB.start(now);
@@ -361,6 +379,7 @@ export class AudioEngine {
       voice.subOscillator.disconnect();
       voice.noiseSource.disconnect();
       voice.envelopeGain.disconnect();
+      voice.sourceMixGain.disconnect();
       voice.levelGain.disconnect();
       voice.levelGainB.disconnect();
       voice.subLevelGain.disconnect();
@@ -402,7 +421,20 @@ export class AudioEngine {
     this.voices.clear();
     this.context = null;
     this.masterGain = null;
+    this.safetyCompressor = null;
     if (context && context.state !== "closed") await context.close();
+  }
+
+  private sourceMixCompensation(): number {
+    const squared = this.oscillatorLevel ** 2
+      + (this.oscillatorBEnabled ? this.oscillatorBLevel ** 2 : 0)
+      + (this.subEnabled ? this.subLevel ** 2 : 0)
+      + (this.noiseEnabled ? this.noiseLevel ** 2 : 0);
+    return squared > 1 ? 1 / Math.sqrt(squared) : 1;
+  }
+
+  private updateVoiceMixGain(voice: ActiveVoice, now: number): void {
+    voice.sourceMixGain.gain.setTargetAtTime(this.sourceMixCompensation(), now, 0.018);
   }
 
   private filterFrequency(base: number, semitones: number): number {
