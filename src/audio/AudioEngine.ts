@@ -137,6 +137,7 @@ export class AudioEngine {
       for (const voice of this.voices.values()) {
         if (!voice.stopping) {
           voice.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote), now, 0.012);
+          voice.subOscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones - 12), now, 0.012);
         }
       }
     }
@@ -242,7 +243,7 @@ export class AudioEngine {
     oscillatorB.type = this.oscillatorBWaveform;
     oscillatorB.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.oscillatorBTuneSemitones), now);
     subOscillator.type = "sine";
-    subOscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, -12), now);
+    subOscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones - 12), now);
     envelopeGain.gain.setValueAtTime(0.0001, now);
     envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
     envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain), decayEnd);
