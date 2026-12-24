@@ -48,11 +48,14 @@ export default function App() {
   const [waveformB, setWaveformB] = useState<WaveformType>("sine");
   const [levelB, setLevelB] = useState(50);
   const [tuneB, setTuneB] = useState(0);
+  const [fineTuneB, setFineTuneB] = useState(0);
   const [subEnabled, setSubEnabled] = useState(false);
   const [subLevel, setSubLevel] = useState(35);
   const [noiseEnabled, setNoiseEnabled] = useState(false);
   const [noiseLevel, setNoiseLevel] = useState(20);
   const [tune, setTune] = useState(0);
+  const [fineTune, setFineTune] = useState(0);
+  const [pitchBend, setPitchBend] = useState(0);
   const [octaveShift, setOctaveShift] = useState(0);
   const [attack, setAttack] = useState(12);
   const [decay, setDecay] = useState(180);
@@ -72,11 +75,11 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
+  settingsRef.current = { waveform, level, tune, fineTune, pitchBend, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
   const startNote = (id: string, midi: number) => {
     try {
@@ -88,10 +91,11 @@ export default function App() {
         || (current.subEnabled && current.subLevel > 0)
         || (current.noiseEnabled && current.noiseLevel > 0);
       if (!hasPlayableSource) return;
-      engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune, enabled: current.enabled });
-      engine.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, enabled: current.oscillatorBEnabled });
+      engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune, fineTuneCents: current.fineTune, enabled: current.enabled });
+      engine.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, fineTuneCents: current.fineTuneB, enabled: current.oscillatorBEnabled });
       engine.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
       engine.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
+      engine.setPitchBend(current.pitchBend);
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
       engine.noteOn(id, midi);
@@ -207,16 +211,16 @@ export default function App() {
     engineRef.current?.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
   };
 
-  const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number; enabled?: boolean }) => {
+  const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number; fineTune?: number; enabled?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
-    engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune, enabled: current.enabled });
+    engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune, fineTuneCents: current.fineTune, enabled: current.enabled });
   };
 
-  const syncOscillatorBSettings = (next: { waveformB?: WaveformType; levelB?: number; tuneB?: number; oscillatorBEnabled?: boolean }) => {
+  const syncOscillatorBSettings = (next: { waveformB?: WaveformType; levelB?: number; tuneB?: number; fineTuneB?: number; oscillatorBEnabled?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
-    engineRef.current?.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, enabled: current.oscillatorBEnabled });
+    engineRef.current?.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, fineTuneCents: current.fineTuneB, enabled: current.oscillatorBEnabled });
   };
 
   const syncSubSettings = (next: { subLevel?: number; subEnabled?: boolean }) => {
@@ -229,6 +233,12 @@ export default function App() {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
     engineRef.current?.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
+  };
+
+  const syncPitchBend = (value: number) => {
+    setPitchBend(value);
+    settingsRef.current = { ...settingsRef.current, pitchBend: value };
+    engineRef.current?.setPitchBend(value);
   };
 
   const changeOctave = (direction: number) => {
@@ -315,6 +325,15 @@ export default function App() {
               </div>
             </section>
             {audioError && <p className="audio-error" role="alert">{audioError}</p>}
+            <section className="pitch-control-panel" aria-label="Pitch bend controls">
+              <div className="pitch-control-heading">
+                <div><span className="panel-index">PERFORMANCE / PITCH</span><strong>PITCH BEND</strong></div>
+                <button className="pitch-reset-button" type="button" onClick={() => syncPitchBend(0)}>CENTRE</button>
+              </div>
+              <Slider label="GLOBAL PITCH BEND" value={pitchBend} min={-2} max={2} step={0.01} unit=" st" onChange={syncPitchBend} disabled={audioStatus !== "ready"} />
+              <p className="panel-note">A ±2-semitone bend affects Oscillator A, B and Sub in real time. Fine tuning is measured in cents.</p>
+            </section>
+
             <div className="panel-heading workspace-panel-heading">
               <div><span className="panel-index">A / 01</span><h2>OSCILLATOR A</h2></div>
               <Toggle label="Enabled" checked={oscillatorEnabled} onChange={(enabled) => { setOscillatorEnabled(enabled); syncOscillatorSettings({ enabled }); }} />
@@ -327,7 +346,8 @@ export default function App() {
                     onChange={(value) => { const next = value as WaveformType; setWaveform(next); syncOscillatorSettings({ waveform: next }); }} />
                   <div className="knob-row">
                     <Knob label="LEVEL" value={level} min={0} max={100} unit="%" onChange={(value) => { setLevel(value); syncOscillatorSettings({ level: value }); }} />
-                    <Knob label="TUNE" value={tune} min={-24} max={24} unit=" st" onChange={(value) => { setTune(value); syncOscillatorSettings({ tune: value }); }} />
+                    <Knob label="COARSE" value={tune} min={-24} max={24} unit=" st" onChange={(value) => { setTune(value); syncOscillatorSettings({ tune: value }); }} />
+                    <Knob label="FINE" value={fineTune} min={-100} max={100} unit=" ct" onChange={(value) => { setFineTune(value); syncOscillatorSettings({ fineTune: value }); }} />
                   </div>
                 </div>
               </section>
@@ -340,7 +360,8 @@ export default function App() {
                 <Select label="WAVEFORM B" value={waveformB} options={waveformOptions} onChange={(value) => { const next = value as WaveformType; setWaveformB(next); syncOscillatorBSettings({ waveformB: next }); }} />
                 <div className="filter-controls">
                   <Knob label="LEVEL B" value={levelB} min={0} max={100} unit="%" size={68} onChange={(value) => { setLevelB(value); syncOscillatorBSettings({ levelB: value }); }} />
-                  <Knob label="TUNE B" value={tuneB} min={-24} max={24} unit=" st" size={68} onChange={(value) => { setTuneB(value); syncOscillatorBSettings({ tuneB: value }); }} />
+                  <Knob label="COARSE B" value={tuneB} min={-24} max={24} unit=" st" size={68} onChange={(value) => { setTuneB(value); syncOscillatorBSettings({ tuneB: value }); }} />
+                  <Knob label="FINE B" value={fineTuneB} min={-100} max={100} unit=" ct" size={68} onChange={(value) => { setFineTuneB(value); syncOscillatorBSettings({ fineTuneB: value }); }} />
                 </div>
                 <span className="module-status">{oscillatorBEnabled ? "LIVE · MIXED INTO VOICE" : "DISABLED · ZERO LEVEL"}</span>
               </section>
