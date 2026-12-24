@@ -44,6 +44,10 @@ export default function App() {
   const [preset, setPreset] = useState("init");
   const [waveform, setWaveform] = useState<WaveformType>("saw");
   const [level, setLevel] = useState(75);
+  const [oscillatorBEnabled, setOscillatorBEnabled] = useState(false);
+  const [waveformB, setWaveformB] = useState<WaveformType>("sine");
+  const [levelB, setLevelB] = useState(50);
+  const [tuneB, setTuneB] = useState(0);
   const [tune, setTune] = useState(0);
   const [octaveShift, setOctaveShift] = useState(0);
   const [attack, setAttack] = useState(12);
@@ -64,11 +68,11 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
+  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
   const startNote = (id: string, midi: number) => {
     try {
@@ -76,6 +80,7 @@ export default function App() {
       if (!engine || audioStatus !== "ready" || !settingsRef.current.enabled) return;
       const current = settingsRef.current;
       engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
+      engine.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, enabled: current.oscillatorBEnabled });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
       engine.noteOn(id, midi);
@@ -197,6 +202,12 @@ export default function App() {
     engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
   };
 
+  const syncOscillatorBSettings = (next: { waveformB?: WaveformType; levelB?: number; tuneB?: number; oscillatorBEnabled?: boolean }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    engineRef.current?.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, enabled: current.oscillatorBEnabled });
+  };
+
   const changeOctave = (direction: number) => {
     setOctaveShift((current) => Math.min(2, Math.max(-2, current + direction)));
     for (const id of pressedKeyboardRef.current) engineRef.current?.noteOff(id);
@@ -297,6 +308,19 @@ export default function App() {
                   </div>
                 </div>
               </section>
+              <section className="instrument-panel oscillator-b-panel">
+                <div className="panel-heading">
+                  <div><span className="panel-index">C / 03</span><h2>OSCILLATOR B</h2></div>
+                  <Toggle label="Enabled" checked={oscillatorBEnabled} onChange={(enabled) => { setOscillatorBEnabled(enabled); syncOscillatorBSettings({ oscillatorBEnabled: enabled }); }} />
+                </div>
+                <p className="panel-note">A second independent source mixed into the same voice envelope and filter.</p>
+                <Select label="WAVEFORM B" value={waveformB} options={waveformOptions} onChange={(value) => { const next = value as WaveformType; setWaveformB(next); syncOscillatorBSettings({ waveformB: next }); }} />
+                <div className="filter-controls">
+                  <Knob label="LEVEL B" value={levelB} min={0} max={100} unit="%" size={68} onChange={(value) => { setLevelB(value); syncOscillatorBSettings({ levelB: value }); }} />
+                  <Knob label="TUNE B" value={tuneB} min={-24} max={24} unit=" st" size={68} onChange={(value) => { setTuneB(value); syncOscillatorBSettings({ tuneB: value }); }} />
+                </div>
+                <span className="module-status">{oscillatorBEnabled ? "LIVE · MIXED INTO VOICE" : "DISABLED · ZERO LEVEL"}</span>
+              </section>
               <section className="instrument-panel filter-panel">
                 <div className="panel-heading">
                   <div><span className="panel-index">B / 02</span><h2>FILTER</h2></div>
@@ -348,8 +372,8 @@ export default function App() {
               <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all three octaves." : "Power on the audio engine to play notes."}</p>
             </section>
             <div className="module-placeholder-row">
-              <div><span className="panel-index">C / 03</span><strong>OSCILLATOR B</strong><small>SECOND SOURCE · COMING NEXT</small></div>
-              <div><span className="panel-index">D / 04</span><strong>AMP ENVELOPE</strong><small>VOICE SHAPING · PLANNED</small></div>
+              <div><span className="panel-index">D / 04</span><strong>SUB OSCILLATOR</strong><small>LOW-END SOURCE · PLANNED</small></div>
+              <div><span className="panel-index">E / 05</span><strong>NOISE</strong><small>TEXTURE SOURCE · PLANNED</small></div>
             </div>
           </div>
         )}
