@@ -50,6 +50,8 @@ export default function App() {
   const [tuneB, setTuneB] = useState(0);
   const [subEnabled, setSubEnabled] = useState(false);
   const [subLevel, setSubLevel] = useState(35);
+  const [noiseEnabled, setNoiseEnabled] = useState(false);
+  const [noiseLevel, setNoiseLevel] = useState(20);
   const [tune, setTune] = useState(0);
   const [octaveShift, setOctaveShift] = useState(0);
   const [attack, setAttack] = useState(12);
@@ -70,7 +72,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, subEnabled, subLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
@@ -84,6 +86,7 @@ export default function App() {
       engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
       engine.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, enabled: current.oscillatorBEnabled });
       engine.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
+      engine.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
       engine.noteOn(id, midi);
@@ -217,6 +220,12 @@ export default function App() {
     engineRef.current?.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
   };
 
+  const syncNoiseSettings = (next: { noiseLevel?: number; noiseEnabled?: boolean }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    engineRef.current?.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
+  };
+
   const changeOctave = (direction: number) => {
     setOctaveShift((current) => Math.min(2, Math.max(-2, current + direction)));
     for (const id of pressedKeyboardRef.current) engineRef.current?.noteOff(id);
@@ -342,6 +351,18 @@ export default function App() {
                 </div>
                 <span className="module-status">{subEnabled ? "LIVE · LOW-END SOURCE" : "DISABLED · ZERO LEVEL"}</span>
               </section>
+              <section className="instrument-panel noise-panel">
+                <div className="panel-heading">
+                  <div><span className="panel-index">E / 05</span><h2>NOISE SOURCE</h2></div>
+                  <Toggle label="Enabled" checked={noiseEnabled} onChange={(enabled) => { setNoiseEnabled(enabled); syncNoiseSettings({ noiseEnabled: enabled }); }} />
+                </div>
+                <p className="panel-note">Looped white noise for attack, grit and percussion-like texture. It follows each note's amp envelope and filter.</p>
+                <div className="noise-controls">
+                  <Knob label="NOISE LEVEL" value={noiseLevel} min={0} max={100} unit="%" size={76} onChange={(value) => { setNoiseLevel(value); syncNoiseSettings({ noiseLevel: value }); }} />
+                  <div className="noise-readout"><strong>WHITE</strong><span>MONO · LOOPED</span></div>
+                </div>
+                <span className="module-status">{noiseEnabled ? "LIVE · TEXTURE SOURCE" : "DISABLED · ZERO LEVEL"}</span>
+              </section>
               <section className="instrument-panel filter-panel">
                 <div className="panel-heading">
                   <div><span className="panel-index">B / 02</span><h2>FILTER</h2></div>
@@ -392,9 +413,6 @@ export default function App() {
               })}</div></div>
               <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all three octaves." : "Power on the audio engine to play notes."}</p>
             </section>
-            <div className="module-placeholder-row">
-              <div><span className="panel-index">E / 05</span><strong>NOISE</strong><small>TEXTURE SOURCE · PLANNED</small></div>
-            </div>
           </div>
         )}
 
