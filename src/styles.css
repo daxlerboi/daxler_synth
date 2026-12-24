@@ -173,3 +173,7 @@
 .filter-envelope-amount { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(150px, .8fr); align-items: center; gap: 18px; margin: 4px 0 18px; }
 .filter-envelope-amount .panel-note { margin: 0; }
 @media (max-width: 540px) { .filter-envelope-amount { grid-template-columns: 1fr; gap: 8px; } }
+
+.oscillator-b-panel { display: flex; flex-direction: column; gap: 14px; }
+.oscillator-b-panel > .panel-note { margin: -4px 0 0; }
+.oscillator-b-panel > .module-status { align-self: flex-start; }
