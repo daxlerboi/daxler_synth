@@ -27,6 +27,7 @@ export function Knob({
   const angle = -135 + normalized * 270;
   const style = {
     "--knob-angle": `${angle}deg`,
+    "--knob-progress": `${normalized * 75}%`,
     width: size,
     height: size,
   } as CSSProperties;
