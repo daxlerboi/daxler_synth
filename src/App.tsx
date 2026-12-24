@@ -81,9 +81,14 @@ export default function App() {
   const startNote = (id: string, midi: number) => {
     try {
       const engine = engineRef.current;
-      if (!engine || audioStatus !== "ready" || !settingsRef.current.enabled) return;
+      if (!engine || audioStatus !== "ready") return;
       const current = settingsRef.current;
-      engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
+      const hasPlayableSource = (current.enabled && current.level > 0)
+        || (current.oscillatorBEnabled && current.levelB > 0)
+        || (current.subEnabled && current.subLevel > 0)
+        || (current.noiseEnabled && current.noiseLevel > 0);
+      if (!hasPlayableSource) return;
+      engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune, enabled: current.enabled });
       engine.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, enabled: current.oscillatorBEnabled });
       engine.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
       engine.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
@@ -202,7 +207,7 @@ export default function App() {
     engineRef.current?.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
   };
 
-  const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number }) => {
+  const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number; enabled?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
     engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
@@ -312,7 +317,7 @@ export default function App() {
             {audioError && <p className="audio-error" role="alert">{audioError}</p>}
             <div className="panel-heading workspace-panel-heading">
               <div><span className="panel-index">A / 01</span><h2>OSCILLATOR A</h2></div>
-              <Toggle label="Enabled" checked={oscillatorEnabled} onChange={(enabled) => { setOscillatorEnabled(enabled); if (!enabled) { engineRef.current?.releaseAllNotes(); pressedKeyboardRef.current.clear(); activeNoteIdsRef.current.clear(); setPressedMidiNotes([]); } }} />
+              <Toggle label="Enabled" checked={oscillatorEnabled} onChange={(enabled) => { setOscillatorEnabled(enabled); syncOscillatorSettings({ enabled }); }} />
             </div>
             <div className="workspace-grid">
               <section className="instrument-panel oscillator-panel">
@@ -409,7 +414,7 @@ export default function App() {
                 const black = [1, 3, 6, 8, 10].includes(offset % 12);
                 const name = makeNoteName(midi);
                 const active = pressedMidiNotes.includes(midi);
-                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !oscillatorEnabled} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`)}>{name}</button>;
+                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !((oscillatorEnabled && level > 0) || (oscillatorBEnabled && levelB > 0) || (subEnabled && subLevel > 0) || (noiseEnabled && noiseLevel > 0))} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`)}>{name}</button>;
               })}</div></div>
               <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all three octaves." : "Power on the audio engine to play notes."}</p>
             </section>
