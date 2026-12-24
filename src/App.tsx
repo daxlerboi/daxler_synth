@@ -76,7 +76,7 @@ export default function App() {
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, subEnabled, subLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
+  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, waveformB, levelB, tuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
   const startNote = (id: string, midi: number) => {
     try {
