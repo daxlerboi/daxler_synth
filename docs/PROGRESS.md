@@ -81,5 +81,15 @@ GitHub file updates were committed and fetched back. No successful CI run, local
 - [ ] Run TypeScript type-check and production build.
 - [ ] Audibly verify positive/negative sweeps, note release, rapid retrigger and polyphonic independence in a browser.
 
-### Next block — 2.7: Oscillator B
-Add a second independently controlled oscillator and define safe voice-mix routing before adding more synthesis features.
+### Block 2.7 — Oscillator B
+**Status:** Implemented and committed; build and audible verification pending.
+- [x] Add a second oscillator to every voice with independent waveform, level and semitone tuning.
+- [x] Add an enable toggle; disabled B contributes zero gain.
+- [x] Sum A and B before the shared per-voice amplitude envelope and filter.
+- [x] Keep the original oscillator A controls independent.
+- [x] Disconnect both oscillators and both source gain nodes during voice cleanup.
+- [ ] Run TypeScript type-check and production build.
+- [ ] Audibly verify A-only, B-only, layered waveforms, tuning intervals, note release and polyphony in a browser.
+
+### Next block — 2.8: Sub oscillator
+Add a dedicated octave-down source with level and enable controls, then verify low-frequency headroom and voice mix behaviour.
