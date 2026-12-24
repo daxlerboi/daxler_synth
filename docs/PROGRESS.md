@@ -48,5 +48,16 @@
 ## Verification log
 GitHub file updates were committed and fetched back. No successful CI run, local build, or real-browser audio test has been observed. Implementation status is not a substitute for audible verification.
 
-### Next block — 2.4: Note and keyboard hardening
-Add robust pointer cancellation and key lifecycle handling, octave controls and visual voice feedback. Then implement the first real filter stage.
+### Block 2.4 — Note and keyboard hardening
+**Status:** Implemented and committed; build and real-device input verification pending.
+- [x] Expand the on-screen keyboard to 36 chromatic notes across three octaves.
+- [x] Add octave shift controls with a bounded ±2-octave range.
+- [x] Make the keyboard horizontally scrollable on narrow screens.
+- [x] Track active note IDs independently so overlapping inputs do not clear each other's visual state.
+- [x] Handle pointer up, cancellation and lost pointer capture; use pointer-specific IDs for simultaneous touches.
+- [x] Clear held-note tracking on octave changes, oscillator disable, blur and engine shutdown.
+- [ ] Verify multi-touch, rapid retriggering and no stuck notes on desktop and mobile.
+- [ ] Run TypeScript type-check and production build.
+
+### Next block — 2.5: Real-time filter stage
+Implement a per-voice low-pass filter with cutoff, resonance and selectable filter modes; connect UI controls to the live audio engine and verify parameter smoothing.
