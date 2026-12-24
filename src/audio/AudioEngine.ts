@@ -24,8 +24,12 @@ export interface AmpEnvelope {
   release: number;
 }
 
+interface UnisonLayer { oscillator: OscillatorNode; gain: GainNode; panner: StereoPannerNode; }
+
 interface ActiveVoice {
   oscillator: OscillatorNode;
+  oscillatorPanner: StereoPannerNode;
+  unisonLayers: UnisonLayer[];
   oscillatorB: OscillatorNode;
   subOscillator: OscillatorNode;
   noiseSource: AudioBufferSourceNode;
@@ -72,6 +76,9 @@ export class AudioEngine {
   private tuneSemitones = 0;
   private fineTuneCents = 0;
   private pitchBendSemitones = 0;
+  private unisonVoices = 1;
+  private unisonDetuneCents = 18;
+  private unisonWidth = 65;
   private oscillatorBWaveform: OscillatorWaveform = "sine";
   private oscillatorBLevel = 0.5;
   private oscillatorBTuneSemitones = 0;
@@ -139,7 +146,7 @@ export class AudioEngine {
     if (settings.waveform) {
       this.waveform = settings.waveform;
       for (const voice of this.voices.values()) {
-        if (!voice.stopping) voice.oscillator.type = this.waveform;
+        if (!voice.stopping) { voice.oscillator.type = this.waveform; voice.unisonLayers.forEach((layer) => { layer.oscillator.type = this.waveform; }); }
       }
     }
     if (settings.level !== undefined && Number.isFinite(settings.level)) {
@@ -147,7 +154,9 @@ export class AudioEngine {
       const now = this.context?.currentTime ?? 0;
       for (const voice of this.voices.values()) {
         if (!voice.stopping) {
-          voice.levelGain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
+          const compensation = 1 / Math.sqrt(voice.unisonLayers.length + 1);
+          voice.levelGain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * compensation : 0, now, 0.012);
+          for (const layer of voice.unisonLayers) layer.gain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * compensation : 0, now, 0.012);
           this.updateVoiceMixGain(voice, now);
         }
       }
@@ -157,7 +166,9 @@ export class AudioEngine {
       const now = this.context?.currentTime ?? 0;
       for (const voice of this.voices.values()) {
         if (!voice.stopping) {
-          voice.levelGain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
+          const compensation = 1 / Math.sqrt(voice.unisonLayers.length + 1);
+          voice.levelGain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * compensation : 0, now, 0.012);
+          for (const layer of voice.unisonLayers) layer.gain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * compensation : 0, now, 0.012);
           this.updateVoiceMixGain(voice, now);
         }
       }
@@ -173,6 +184,7 @@ export class AudioEngine {
       for (const voice of this.voices.values()) {
         if (!voice.stopping) {
           voice.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
+          voice.unisonLayers.forEach((layer, index) => { const pair = Math.floor(index / 2) + 1; const direction = index % 2 === 0 ? -1 : 1; const fraction = pair / Math.ceil(voice.unisonLayers.length / 2); layer.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + direction * this.unisonDetuneCents * fraction / 200), now, 0.012); });
           voice.subOscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
         }
       }
@@ -195,6 +207,31 @@ export class AudioEngine {
     }
   }
 
+  setUnisonSettings(settings: { voices?: number; detuneCents?: number; width?: number }): void {
+    if (settings.voices !== undefined && Number.isFinite(settings.voices)) {
+      const allowed = [1, 3, 5, 7];
+      this.unisonVoices = allowed.reduce((best, value) => Math.abs(value - settings.voices!) < Math.abs(best - settings.voices!) ? value : best, 1);
+    }
+    if (settings.detuneCents !== undefined && Number.isFinite(settings.detuneCents)) this.unisonDetuneCents = this.clamp(settings.detuneCents, 0, 50);
+    if (settings.width !== undefined && Number.isFinite(settings.width)) this.unisonWidth = this.clamp(settings.width, 0, 100);
+    const now = this.context?.currentTime ?? 0;
+    for (const voice of this.voices.values()) {
+      if (voice.stopping) continue;
+      const count = voice.unisonLayers.length + 1;
+      const compensation = 1 / Math.sqrt(count);
+      voice.levelGain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * compensation : 0, now, 0.012);
+      voice.unisonLayers.forEach((layer, index) => {
+        const pair = Math.floor(index / 2) + 1;
+        const direction = index % 2 === 0 ? -1 : 1;
+        const fraction = pair / Math.ceil((count - 1) / 2);
+        const cents = direction * this.unisonDetuneCents * fraction / 2;
+        layer.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + cents / 100), now, 0.012);
+        layer.panner.pan.setTargetAtTime(direction * this.unisonWidth / 100 * fraction, now, 0.012);
+        layer.gain.gain.setTargetAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * compensation : 0, now, 0.012);
+      });
+    }
+  }
+
   setPitchBend(semitones: number): void {
     if (!Number.isFinite(semitones)) return;
     this.pitchBendSemitones = this.clamp(semitones, -2, 2);
@@ -205,6 +242,7 @@ export class AudioEngine {
       voice.oscillator.frequency.setTargetAtTime(
         this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.008,
       );
+      voice.unisonLayers.forEach((layer, index) => { const pair = Math.floor(index / 2) + 1; const direction = index % 2 === 0 ? -1 : 1; const fraction = pair / Math.ceil(voice.unisonLayers.length / 2); layer.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + direction * this.unisonDetuneCents * fraction / 200), now, 0.008); });
       voice.oscillatorB.frequency.setTargetAtTime(
         this.midiToFrequency(voice.midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones), now, 0.008,
       );
@@ -284,6 +322,8 @@ export class AudioEngine {
 
     const oscillator = this.context.createOscillator();
     const oscillatorB = this.context.createOscillator();
+    const oscillatorPanner = this.context.createStereoPanner();
+    const unisonLayers: UnisonLayer[] = [];
     const subOscillator = this.context.createOscillator();
     const noiseSource = this.context.createBufferSource();
     if (!this.noiseBuffer) {
@@ -334,10 +374,31 @@ export class AudioEngine {
     filter.Q.setValueAtTime(0.0001 + Math.pow(this.filterSettings.resonance / 100, 2) * 18, now);
 
     oscillator.connect(levelGain);
+    levelGain.connect(oscillatorPanner);
+    oscillatorPanner.connect(sourceMixGain);
+    const unisonCompensation = 1 / Math.sqrt(this.unisonVoices);
+    levelGain.gain.setValueAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * unisonCompensation : 0, now);
+    oscillatorPanner.pan.setValueAtTime(0, now);
+    for (let index = 0; index < this.unisonVoices - 1; index += 1) {
+      const layerOscillator = this.context.createOscillator();
+      const layerGain = this.context.createGain();
+      const layerPanner = this.context.createStereoPanner();
+      const pair = Math.floor(index / 2) + 1;
+      const direction = index % 2 === 0 ? -1 : 1;
+      const fraction = pair / Math.ceil((this.unisonVoices - 1) / 2);
+      const cents = direction * this.unisonDetuneCents * fraction / 2;
+      layerOscillator.type = this.waveform;
+      layerOscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + cents / 100), now);
+      layerGain.gain.setValueAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * unisonCompensation : 0, now);
+      layerPanner.pan.setValueAtTime(direction * this.unisonWidth / 100 * fraction, now);
+      layerOscillator.connect(layerGain);
+      layerGain.connect(layerPanner);
+      layerPanner.connect(sourceMixGain);
+      unisonLayers.push({ oscillator: layerOscillator, gain: layerGain, panner: layerPanner });
+    }
     oscillatorB.connect(levelGainB);
     subOscillator.connect(subLevelGain);
     noiseSource.connect(noiseLevelGain);
-    levelGain.connect(sourceMixGain);
     levelGainB.connect(sourceMixGain);
     subLevelGain.connect(sourceMixGain);
     noiseLevelGain.connect(sourceMixGain);
@@ -347,6 +408,8 @@ export class AudioEngine {
 
     const voice: ActiveVoice = {
       oscillator,
+      oscillatorPanner,
+      unisonLayers,
       oscillatorB,
       subOscillator,
       noiseSource,
@@ -371,6 +434,7 @@ export class AudioEngine {
     sourceMixGain.gain.setValueAtTime(this.sourceMixCompensation(), now);
     this.voices.set(id, voice);
     oscillator.start(now);
+    for (const layer of unisonLayers) layer.oscillator.start(now);
     oscillatorB.start(now);
     subOscillator.start(now);
     noiseSource.start(now);
@@ -467,6 +531,7 @@ export class AudioEngine {
     voice.oscillator.onended = () => this.cleanupVoice(id, voice);
     const sources: Array<OscillatorNode | AudioBufferSourceNode> = [
       voice.oscillator,
+      ...voice.unisonLayers.map((layer) => layer.oscillator),
       voice.oscillatorB,
       voice.subOscillator,
       voice.noiseSource,
@@ -484,6 +549,8 @@ export class AudioEngine {
     if (voice.cleanedUp) return;
     voice.cleanedUp = true;
     voice.oscillator.disconnect();
+    voice.oscillatorPanner.disconnect();
+    for (const layer of voice.unisonLayers) { layer.oscillator.disconnect(); layer.gain.disconnect(); layer.panner.disconnect(); }
     voice.oscillatorB.disconnect();
     voice.subOscillator.disconnect();
     voice.noiseSource.disconnect();
