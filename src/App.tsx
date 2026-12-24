@@ -38,6 +38,10 @@ export default function App() {
   const [waveform, setWaveform] = useState<WaveformType>("saw");
   const [level, setLevel] = useState(75);
   const [tune, setTune] = useState(0);
+  const [attack, setAttack] = useState(12);
+  const [decay, setDecay] = useState(180);
+  const [sustain, setSustain] = useState(72);
+  const [release, setRelease] = useState(160);
   const [cutoff, setCutoff] = useState(12000);
   const [resonance, setResonance] = useState(18);
   const [oscillatorEnabled, setOscillatorEnabled] = useState(true);
@@ -46,10 +50,10 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled });
+  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release });
   const pressedKeyboardRef = useRef(new Set<string>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled };
+  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release };
 
   const startNote = (id: string, midi: number) => {
     try {
@@ -57,6 +61,7 @@ export default function App() {
       if (!engine || audioStatus !== "ready" || !settingsRef.current.enabled) return;
       const current = settingsRef.current;
       engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
+      engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.noteOn(id, midi);
       setPressedMidiNotes((notes) => notes.includes(midi) ? notes : [...notes, midi]);
       setAudioError("");
@@ -154,6 +159,12 @@ export default function App() {
       releaseAll();
     };
   }, [audioStatus]);
+
+  const syncEnvelopeSettings = (next: { attack?: number; decay?: number; sustain?: number; release?: number }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    engineRef.current?.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
+  };
 
   const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number }) => {
     const current = { ...settingsRef.current, ...next };
@@ -265,6 +276,16 @@ export default function App() {
                 <p className="panel-note">Waveform, level and tune now drive live oscillator voices. Filter controls remain a UI prototype.</p>
               </section>
             </div>
+            <section className="envelope-panel" aria-label="Amplitude envelope">
+              <div className="envelope-heading"><div><span className="panel-index">VOICE / ENV</span><h2>AMP ENVELOPE · ADSR</h2></div><span className="module-status">LIVE · NEXT NOTE</span></div>
+              <div className="envelope-controls">
+                <Knob label="ATTACK" value={attack} min={0} max={2000} step={5} unit=" ms" size={62} onChange={(value) => { setAttack(value); syncEnvelopeSettings({ attack: value }); }} />
+                <Knob label="DECAY" value={decay} min={0} max={3000} step={5} unit=" ms" size={62} onChange={(value) => { setDecay(value); syncEnvelopeSettings({ decay: value }); }} />
+                <Knob label="SUSTAIN" value={sustain} min={0} max={100} unit="%" size={62} onChange={(value) => { setSustain(value); syncEnvelopeSettings({ sustain: value }); }} />
+                <Knob label="RELEASE" value={release} min={5} max={4000} step={5} unit=" ms" size={62} onChange={(value) => { setRelease(value); syncEnvelopeSettings({ release: value }); }} />
+              </div>
+              <p className="panel-note">ADSR shapes each note independently. Changes apply to notes triggered after the adjustment.</p>
+            </section>
             <section className="keyboard-panel" aria-label="Playable keyboard">
               <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
               <div className="piano-keys">{pianoNotes.map((note) => (
