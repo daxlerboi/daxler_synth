@@ -393,7 +393,6 @@ export default function App() {
               <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all three octaves." : "Power on the audio engine to play notes."}</p>
             </section>
             <div className="module-placeholder-row">
-              <div><span className="panel-index">D / 04</span><strong>SUB OSCILLATOR</strong><small>LOW-END SOURCE · PLANNED</small></div>
               <div><span className="panel-index">E / 05</span><strong>NOISE</strong><small>TEXTURE SOURCE · PLANNED</small></div>
             </div>
           </div>
