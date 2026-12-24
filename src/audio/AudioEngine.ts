@@ -45,6 +45,7 @@ interface ActiveVoice {
   filterReleaseStartedAt: number | null;
   filterReleaseStartAmount: number;
   stopping: boolean;
+  cleanedUp: boolean;
 }
 
 const DEFAULT_ENVELOPE: AmpEnvelope = {
@@ -250,11 +251,7 @@ export class AudioEngine {
     if (!Number.isFinite(midiNote) || midiNote < 0 || midiNote > 127) return;
 
     this.noteOff(id, 0.008);
-    const activeVoices = [...this.voices.entries()].filter(([, voice]) => !voice.stopping);
-    if (activeVoices.length >= MAX_POLYPHONY) {
-      const [oldestId] = activeVoices[0];
-      this.noteOff(oldestId, 0.018);
-    }
+    if (this.voices.size >= MAX_POLYPHONY) this.stealVoice();
 
     const oscillator = this.context.createOscillator();
     const oscillatorB = this.context.createOscillator();
@@ -340,6 +337,7 @@ export class AudioEngine {
       filterReleaseStartedAt: null,
       filterReleaseStartAmount: 0,
       stopping: false,
+      cleanedUp: false,
     };
     sourceMixGain.gain.setValueAtTime(this.sourceMixCompensation(), now);
     this.voices.set(id, voice);
@@ -379,28 +377,11 @@ export class AudioEngine {
     voice.envelopeGain.gain.cancelScheduledValues(now);
     voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, currentLevel), now);
     voice.envelopeGain.gain.exponentialRampToValueAtTime(0.0001, now + release);
-    voice.oscillator.stop(now + release + 0.02);
-    voice.oscillatorB.stop(now + release + 0.02);
-    voice.subOscillator.stop(now + release + 0.02);
-    voice.noiseSource.stop(now + release + 0.02);
-    voice.oscillator.onended = () => {
-      voice.oscillator.disconnect();
-      voice.oscillatorB.disconnect();
-      voice.subOscillator.disconnect();
-      voice.noiseSource.disconnect();
-      voice.envelopeGain.disconnect();
-      voice.sourceMixGain.disconnect();
-      voice.levelGain.disconnect();
-      voice.levelGainB.disconnect();
-      voice.subLevelGain.disconnect();
-      voice.noiseLevelGain.disconnect();
-      voice.filter.disconnect();
-      if (this.voices.get(id) === voice) this.voices.delete(id);
-    };
+    this.scheduleVoiceStop(id, voice, now + release + 0.02);
   }
 
   releaseAllNotes(): void {
-    for (const id of this.voices.keys()) this.noteOff(id, 0.035);
+    for (const id of [...this.voices.keys()]) this.noteOff(id, 0.035);
   }
 
   playTestTone(): void {
@@ -432,6 +413,59 @@ export class AudioEngine {
     this.context = null;
     this.masterGain = null;
     if (context && context.state !== "closed") await context.close();
+  }
+
+  private stealVoice(): void {
+    const candidates = [...this.voices.entries()];
+    if (candidates.length === 0) return;
+
+    // Reuse the slot occupied by a releasing voice before interrupting a held note.
+    const releasing = candidates.filter(([, voice]) => voice.stopping);
+    const pool = releasing.length > 0 ? releasing : candidates;
+    pool.sort(([, a], [, b]) => a.startedAt - b.startedAt);
+    const [id, voice] = pool[0];
+    const now = this.context?.currentTime ?? 0;
+
+    voice.stopping = true;
+    voice.envelopeGain.gain.cancelScheduledValues(now);
+    voice.envelopeGain.gain.setTargetAtTime(0, now, 0.002);
+    // Remove the slot immediately; the short fade continues while the replacement voice starts.
+    if (this.voices.get(id) === voice) this.voices.delete(id);
+    this.scheduleVoiceStop(id, voice, now + 0.008);
+  }
+
+  private scheduleVoiceStop(id: string, voice: ActiveVoice, stopAt: number): void {
+    voice.oscillator.onended = () => this.cleanupVoice(id, voice);
+    const sources: Array<OscillatorNode | AudioBufferSourceNode> = [
+      voice.oscillator,
+      voice.oscillatorB,
+      voice.subOscillator,
+      voice.noiseSource,
+    ];
+    for (const source of sources) {
+      try {
+        source.stop(stopAt);
+      } catch {
+        // A source may already have been stopped during a rapid retrigger or shutdown.
+      }
+    }
+  }
+
+  private cleanupVoice(id: string, voice: ActiveVoice): void {
+    if (voice.cleanedUp) return;
+    voice.cleanedUp = true;
+    voice.oscillator.disconnect();
+    voice.oscillatorB.disconnect();
+    voice.subOscillator.disconnect();
+    voice.noiseSource.disconnect();
+    voice.envelopeGain.disconnect();
+    voice.sourceMixGain.disconnect();
+    voice.levelGain.disconnect();
+    voice.levelGainB.disconnect();
+    voice.subLevelGain.disconnect();
+    voice.noiseLevelGain.disconnect();
+    voice.filter.disconnect();
+    if (this.voices.get(id) === voice) this.voices.delete(id);
   }
 
   private sourceMixCompensation(): number {
