@@ -149,6 +149,15 @@ export default function App() {
 
         {activeTab === "synth" && (
           <div className="workspace-content">
+            <section className="master-output-panel" aria-label="Master output controls">
+              <div className="master-output-title"><span className="panel-index">MASTER / OUT</span><strong>OUTPUT STAGE</strong></div>
+              <div className="master-output-controls">
+                <Slider label="MASTER LEVEL" value={masterVolume} min={0} max={100} unit="%" onChange={handleMasterVolume} />
+                <Toggle label="Mute" checked={muted} onChange={handleMute} />
+                <button className="test-tone-button" type="button" onClick={handleTestTone} disabled={audioStatus !== "ready"}>TEST TONE · 440 HZ</button>
+              </div>
+            </section>
+            {audioError && <p className="audio-error" role="alert">{audioError}</p>}
             <div className="panel-heading workspace-panel-heading">
               <div><span className="panel-index">A / 01</span><h2>OSCILLATOR A</h2></div>
               <Toggle label="Enabled" checked={oscillatorEnabled} onChange={setOscillatorEnabled} />
@@ -214,7 +223,7 @@ export default function App() {
 
       <footer className="footer">
         <span>DAXLER SYNTH</span>
-        <span>STAGE 1 · WORKSPACE FOUNDATION</span>
+        <span>STAGE 2 · AUDIO ENGINE FOUNDATION</span>
       </footer>
     </main>
   );
