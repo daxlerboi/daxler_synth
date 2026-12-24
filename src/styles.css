@@ -177,3 +177,13 @@
 .oscillator-b-panel { display: flex; flex-direction: column; gap: 14px; }
 .oscillator-b-panel > .panel-note { margin: -4px 0 0; }
 .oscillator-b-panel > .module-status { align-self: flex-start; }
+
+
+/* Stage 2.8 — dedicated sub oscillator controls */
+.sub-oscillator-panel { display: flex; flex-direction: column; gap: 14px; }
+.sub-oscillator-panel > .panel-note { margin: -4px 0 0; }
+.sub-oscillator-panel > .module-status { align-self: flex-start; }
+.sub-controls { display: flex; align-items: center; gap: 24px; min-height: 90px; }
+.sub-octave-readout { display: flex; flex-direction: column; gap: 6px; }
+.sub-octave-readout strong { color: #d7c3ff; font: 18px "DM Mono", monospace; letter-spacing: -.04em; }
+.sub-octave-readout span { color: #777481; font: 8px "DM Mono", monospace; letter-spacing: .08em; }
