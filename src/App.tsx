@@ -146,7 +146,6 @@ export default function App() {
       const matchingId = [...pressedKeyboardRef.current].find((id) => id.startsWith(`kbd:${key}:`));
       if (!matchingId) return;
       pressedKeyboardRef.current.delete(matchingId);
-      const midi = Number(matchingId.split(":").at(-1));
       endNote(matchingId);
     };
     const releaseAll = () => {
