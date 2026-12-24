@@ -30,13 +30,15 @@ Use headphones and start with a low master level.
 
 - Web Audio AudioContext lifecycle, master gain, volume and mute.
 - Short 440 Hz test tone.
-- Polyphonic native oscillators A and B with note-on/note-off and shared per-voice amp/filter stages.\n- Independent Oscillator B enable, waveform, level and semitone tuning controls; B is disabled by default.
+- Polyphonic native oscillators A and B with note-on/note-off and shared per-voice amp/filter stages.
+- Independent Oscillator B enable, waveform, level and semitone tuning controls; B is disabled by default.
 - Sine, sawtooth, square and triangle waveforms.
 - Live oscillator waveform, level and semitone tune settings.
 - Thirty-six chromatic on-screen notes across three octaves, octave shifting and computer-keyboard input.
 - Per-voice attack, decay, sustain and release envelope.
 - Eight-voice cap with oldest-active-voice release and node cleanup.
-- Per-voice native Biquad filters with low-pass, high-pass and band-pass modes; smoothed cutoff and resonance controls.\n- Explicitly unimplemented: modulation, effects, real preset loading, MIDI and WAV export.
+- Per-voice native Biquad filters with low-pass, high-pass and band-pass modes; smoothed cutoff and resonance controls.
+- Explicitly unimplemented: modulation, effects, real preset loading, MIDI and WAV export.
 
 ## Documentation
 
