@@ -88,7 +88,7 @@ The UI must not create or destroy audio nodes on every React render. UI actions 
 
 ### Current audio foundation
 
-The `AudioEngine` lives in `src/audio/AudioEngine.ts`, separate from React. It creates an AudioContext only after the user activates Power On, routes through a master GainNode, supports smoothed master gain and mute, and provides a short 440 Hz test tone. Oscillator A uses native Web Audio oscillators with sine, sawtooth, square and triangle waveforms. It supports polyphonic note-on/note-off, per-voice ADSR gain automation, live waveform/level/tuning changes, an eight-voice limit with oldest-active-voice release, and node cleanup after release. React exposes a 13-note touch/pointer keyboard, computer-keyboard input, oscillator controls and ADSR controls. The filter controls are still UI-only and are not connected to the audio graph.
+The `AudioEngine` lives in `src/audio/AudioEngine.ts`, separate from React. It creates an AudioContext only after the user activates Power On, routes through a master GainNode, supports smoothed master gain and mute, and provides a short 440 Hz test tone. Oscillator A uses native Web Audio oscillators with sine, sawtooth, square and triangle waveforms. It supports polyphonic note-on/note-off, per-voice ADSR gain automation, live waveform/level/tuning changes, an eight-voice limit with oldest-active-voice release, and node cleanup after release. Each voice now routes through its own native BiquadFilterNode with low-pass, high-pass and band-pass modes; cutoff and resonance changes are smoothed across active voices. React exposes a 36-note, three-octave touch/pointer keyboard with octave shifting, computer-keyboard input, oscillator controls, ADSR and live filter controls.
 
 ### Proposed audio signal flow
 
@@ -124,7 +124,7 @@ The exact voice/effects routing may evolve after the first working prototype. Av
 - Two basic oscillators with sine, square, sawtooth and triangle waveforms.
 - Sub oscillator and noise source.
 - Amp ADSR.
-- Basic low-pass filter with cutoff and resonance.
+- Per-voice low-pass, high-pass and band-pass filter modes with cutoff and resonance.
 - A small set of factory patches.
 - Local preset save/load after the core instrument is stable.
 
@@ -132,7 +132,7 @@ The exact voice/effects routing may evolve after the first working prototype. Av
 
 - Custom wavetable import/editor and frame morphing.
 - Unison and advanced oscillator modes.
-- Multiple filter types and filter drive.
+- Filter drive and advanced filter algorithms beyond native BiquadFilterNode modes.
 - Four LFOs and a modulation matrix.
 - Full effects rack.
 - MIDI device selection and controller mapping.
@@ -210,4 +210,4 @@ These decisions should be resolved only when the relevant stage begins:
 
 ## 12. Current status
 
-Stage 0 documentation and Stage 1 UI foundation are committed. Stage 2.1 adds the Web Audio lifecycle and master output; Stage 2.2 adds the first playable oscillator and keyboard; Stage 2.3 adds per-voice ADSR and bounded polyphony. Production-build and real-browser audible verification remain pending.
+Stage 0 documentation and Stage 1 UI foundation are committed. Stage 2.1 adds the Web Audio lifecycle and master output; Stage 2.2 adds the first playable oscillator; Stage 2.3 adds per-voice ADSR and bounded polyphony; Stage 2.4 expands and hardens keyboard input; Stage 2.5 adds per-voice native filters with live smoothed parameters. Production-build and real-browser audible verification remain pending.
