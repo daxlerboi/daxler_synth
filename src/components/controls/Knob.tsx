@@ -1,4 +1,4 @@
-import { useRef, type CSSProperties, type PointerEvent, type KeyboardEvent } from "react";
+import { useId, useRef, type CSSProperties, type PointerEvent, type KeyboardEvent } from "react";
 
 export interface KnobProps {
   label: string;
@@ -9,6 +9,7 @@ export interface KnobProps {
   unit?: string;
   size?: number;
   onChange: (value: number) => void;
+  disabled?: boolean;
 }
 
 export function Knob({
@@ -20,7 +21,9 @@ export function Knob({
   unit = "",
   size = 58,
   onChange,
+  disabled = false,
 }: KnobProps) {
+  const labelId = useId();
   const dragOrigin = useRef<{ y: number; value: number } | null>(null);
   const range = max - min;
   const normalized = range > 0 ? Math.min(1, Math.max(0, (value - min) / range)) : 0;
@@ -43,13 +46,13 @@ export function Knob({
     dragOrigin.current = null;
   };
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
-    if (event.button !== 0 || range <= 0) return;
+    if (disabled || event.button !== 0 || range <= 0) return;
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     dragOrigin.current = { y: event.clientY, value };
   };
   const handlePointerMove = (event: PointerEvent<HTMLButtonElement>) => {
-    if (!dragOrigin.current) return;
+    if (!dragOrigin.current || disabled) return;
     const sensitivity = range / 180;
     const next = dragOrigin.current.value + (dragOrigin.current.y - event.clientY) * sensitivity;
     onChange(snap(next));
@@ -77,13 +80,14 @@ export function Knob({
 
   return (
     <div className="knob-control">
-      <span className="control-label" id={`knob-label-${label.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`}>{label}</span>
+      <span className="control-label" id={labelId}>{label}</span>
       <button
         className="knob"
         style={style}
         type="button"
         role="slider"
-        aria-labelledby={`knob-label-${label.replace(/[^a-z0-9]/gi, "-").toLowerCase()}`}
+        disabled={disabled}
+        aria-labelledby={labelId}
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={value}
