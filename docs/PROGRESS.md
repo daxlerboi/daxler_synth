@@ -71,5 +71,15 @@ GitHub file updates were committed and fetched back. No successful CI run, local
 - [ ] Run TypeScript type-check and production build; repair any remaining errors.
 - [ ] Audibly verify mode changes, cutoff sweeps and resonance behavior in a browser.
 
-### Next block — 2.6: Filter envelope and sound shaping
-Add a dedicated filter envelope with amount control so the filter can open and close dynamically per note. Evaluate a useful drive stage after basic filter behavior is verified.
+### Block 2.6 — Filter envelope and sound shaping
+**Status:** Implemented and committed; build and audible verification pending.
+- [x] Add independent per-voice filter ADSR snapshots.
+- [x] Add bipolar envelope amount control from −48 to +48 semitones.
+- [x] Schedule filter attack and decay at note-on, hold sustain while the key is held, and return to base cutoff during release.
+- [x] Preserve the filter envelope's current modulation when the base cutoff changes on held voices.
+- [x] Expose filter envelope attack, decay, sustain and release controls.
+- [ ] Run TypeScript type-check and production build.
+- [ ] Audibly verify positive/negative sweeps, note release, rapid retrigger and polyphonic independence in a browser.
+
+### Next block — 2.7: Oscillator B
+Add a second independently controlled oscillator and define safe voice-mix routing before adding more synthesis features.
