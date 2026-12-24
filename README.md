@@ -5,7 +5,7 @@ A browser-based synthesizer for expressive electronic sound design, initially fo
 ## Project status
 
 **Current phase:** Stage 2 — Audio engine  
-**Implemented:** Web Audio lifecycle and master output; polyphonic dual-oscillator voice; independent A/B waveform, level and tune controls; on-screen and computer-keyboard input; per-voice ADSR envelope; eight-voice polyphony limit and voice cleanup; three-octave keyboard with octave shifting and hardened pointer/note tracking; per-voice low-pass/high-pass/band-pass filters with live cutoff/resonance and bipolar filter ADSR modulation.
+**Implemented:** Web Audio lifecycle and master output; polyphonic dual-oscillator voice; independent A/B waveform, level and tune controls; a dedicated octave-down sub oscillator with independent level and enable controls; on-screen and computer-keyboard input; per-voice ADSR envelope; eight-voice polyphony limit and voice cleanup; three-octave keyboard with octave shifting and hardened pointer/note tracking; per-voice low-pass/high-pass/band-pass filters with live cutoff/resonance and bipolar filter ADSR modulation.
 
 The current oscillator and native filter are playable foundations, not the finished wavetable instrument. Modulation, effects and real preset loading are not connected yet. Production build and audible browser verification remain pending.
 
@@ -30,8 +30,9 @@ Use headphones and start with a low master level.
 
 - Web Audio AudioContext lifecycle, master gain, volume and mute.
 - Short 440 Hz test tone.
-- Polyphonic native oscillators A and B with note-on/note-off and shared per-voice amp/filter stages.
+- Polyphonic native oscillators A and B plus a dedicated octave-down sine sub source, all routed through shared per-voice amp/filter stages.
 - Independent Oscillator B enable, waveform, level and semitone tuning controls; B is disabled by default.
+- Dedicated sine sub oscillator fixed one octave below Oscillator A, with independent level and enable controls; disabled by default.
 - Sine, sawtooth, square and triangle waveforms.
 - Live oscillator waveform, level and semitone tune settings.
 - Thirty-six chromatic on-screen notes across three octaves, octave shifting and computer-keyboard input.
