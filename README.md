@@ -29,7 +29,8 @@ Use headphones and start with a low master level.
 ## Current implementation
 
 - Web Audio AudioContext lifecycle, master gain, volume and mute.
-- Short 440 Hz test tone.
+- Short 440 Hz test tone routed through the master output chain.
+- Per-voice RMS-style source-mix compensation for layered A/B/sub/noise levels, plus a master DynamicsCompressorNode safety stage (not a brickwall limiter).
 - Polyphonic native oscillators A and B, an octave-down sine sub source and a looped white-noise source, all routed through shared per-voice amp/filter stages.
 - Independent Oscillator B enable, waveform, level and semitone tuning controls; B is disabled by default.
 - Dedicated sine sub oscillator fixed one octave below Oscillator A, with independent level and enable controls; disabled by default.
