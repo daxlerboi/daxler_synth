@@ -46,7 +46,7 @@
 - [ ] Run TypeScript type-check and production build.
 
 ## Verification log
-GitHub file updates were committed and fetched back. A successful GitHub Actions build was observed for Stage 2.7. Stage 2.8 build and real-browser audio verification are pending. Implementation status is not a substitute for audible verification.
+GitHub file updates were committed and fetched back. A successful GitHub Actions build was observed for Stage 2.7. Stages 2.8–2.9 build and real-browser audio verification are pending. Implementation status is not a substitute for audible verification.
 
 ### Block 2.4 — Note and keyboard hardening
 **Status:** Implemented and committed; build and real-device input verification pending.
@@ -101,5 +101,15 @@ GitHub file updates were committed and fetched back. A successful GitHub Actions
 - [ ] Run TypeScript type-check and production build.
 - [ ] Audibly verify low-frequency headroom, note tracking, release and polyphonic mix behaviour.
 
-### Next block — 2.9: Noise source
-Add a controllable noise generator with level and enable controls, then validate its lifecycle and mix behaviour.
+### Block 2.9 — Noise source
+**Status:** Implemented and committed; production build and audible verification pending.
+- [x] Generate a reusable mono white-noise buffer lazily from the active AudioContext.
+- [x] Add one looping noise source per voice with independent level and enable controls.
+- [x] Keep noise disabled by default and mix it before the shared amp envelope and filter.
+- [x] Smooth live noise level and enable changes on active voices.
+- [x] Stop and disconnect each noise source and gain node during voice cleanup.
+- [ ] Run TypeScript type-check and production build.
+- [ ] Audibly verify noise level, note envelope, filter response and polyphonic mix behaviour.
+
+### Next block — 2.10: Oscillator mix and gain staging
+Review source levels and headroom across A, B, sub and noise; add safe mix controls or normalization only after measured tests.
