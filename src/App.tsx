@@ -53,17 +53,22 @@ export default function App() {
   const [cutoff, setCutoff] = useState(12000);
   const [resonance, setResonance] = useState(18);
   const [filterMode, setFilterMode] = useState<FilterMode>("lowpass");
+  const [filterAttack, setFilterAttack] = useState(5);
+  const [filterDecay, setFilterDecay] = useState(350);
+  const [filterSustain, setFilterSustain] = useState(0);
+  const [filterRelease, setFilterRelease] = useState(180);
+  const [filterAmount, setFilterAmount] = useState(24);
   const [oscillatorEnabled, setOscillatorEnabled] = useState(true);
   const [audioStatus, setAudioStatus] = useState<"offline" | "starting" | "ready" | "error">("offline");
   const [masterVolume, setMasterVolume] = useState(75);
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode });
+  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode };
+  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
   const startNote = (id: string, midi: number) => {
     try {
@@ -72,7 +77,7 @@ export default function App() {
       const current = settingsRef.current;
       engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
-      engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode });
+      engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
       engine.noteOn(id, midi);
       activeNoteIdsRef.current.set(id, midi);
       setPressedMidiNotes([...new Set(activeNoteIdsRef.current.values())]);
@@ -180,10 +185,10 @@ export default function App() {
     engineRef.current?.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
   };
 
-  const syncFilterSettings = (next: { cutoff?: number; resonance?: number; mode?: FilterMode }) => {
+  const syncFilterSettings = (next: { cutoff?: number; resonance?: number; mode?: FilterMode; filterAttack?: number; filterDecay?: number; filterSustain?: number; filterRelease?: number; filterAmount?: number }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
-    engineRef.current?.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode });
+    engineRef.current?.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
   };
 
   const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number }) => {
@@ -315,6 +320,20 @@ export default function App() {
                 <Knob label="RELEASE" value={release} min={5} max={4000} step={5} unit=" ms" size={62} onChange={(value) => { setRelease(value); syncEnvelopeSettings({ release: value }); }} />
               </div>
               <p className="panel-note">ADSR shapes each note independently. Changes apply to notes triggered after the adjustment.</p>
+            </section>
+            <section className="envelope-panel filter-envelope-panel" aria-label="Filter envelope">
+              <div className="envelope-heading"><div><span className="panel-index">FILTER / ENV</span><h2>FILTER ENVELOPE · ADSR</h2></div><span className="module-status">LIVE · NEXT NOTE</span></div>
+              <div className="filter-envelope-amount">
+                <Slider label="ENVELOPE AMOUNT" value={filterAmount} min={-48} max={48} step={1} unit=" st" onChange={(value) => { setFilterAmount(value); syncFilterSettings({ filterAmount: value }); }} />
+                <span className="panel-note">Negative values close the filter; positive values open it.</span>
+              </div>
+              <div className="envelope-controls">
+                <Knob label="ATTACK" value={filterAttack} min={0} max={2000} step={5} unit=" ms" size={62} onChange={(value) => { setFilterAttack(value); syncFilterSettings({ filterAttack: value }); }} />
+                <Knob label="DECAY" value={filterDecay} min={0} max={3000} step={5} unit=" ms" size={62} onChange={(value) => { setFilterDecay(value); syncFilterSettings({ filterDecay: value }); }} />
+                <Knob label="SUSTAIN" value={filterSustain} min={0} max={100} unit="%" size={62} onChange={(value) => { setFilterSustain(value); syncFilterSettings({ filterSustain: value }); }} />
+                <Knob label="RELEASE" value={filterRelease} min={5} max={4000} step={5} unit=" ms" size={62} onChange={(value) => { setFilterRelease(value); syncFilterSettings({ filterRelease: value }); }} />
+              </div>
+              <p className="panel-note">Each note gets its own filter movement. Amount is measured in semitones relative to the cutoff.</p>
             </section>
             <section className="keyboard-panel" aria-label="Playable keyboard">
               <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD · 3 OCTAVES</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
