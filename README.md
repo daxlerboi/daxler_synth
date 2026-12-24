@@ -1,52 +1,47 @@
 # DAXLER SYNTH
 
-A browser-based wavetable synthesizer focused on expressive electronic sound design, with an initial emphasis on Hard House, Donk, Hard Dance, UK Garage and Techno.
+A browser-based synthesizer for expressive electronic sound design, initially focused on Hard House, Donk, Hard Dance, UK Garage and Techno.
 
 ## Project status
 
-**Current phase:** Stage 2 — Audio engine foundation  
-**Completed:** Stage 0 documentation; Stage 1 UI foundation; Stage 2.1 Web Audio lifecycle and master output implementation  
-**Default branch:** `main`
+**Current phase:** Stage 2 — Audio engine  
+**Implemented:** Web Audio lifecycle, master output, polyphonic basic oscillator, live waveform/level/tune controls, on-screen keyboard and computer-keyboard note input.
 
-The Web Audio engine can be started from the explicit Power On control. A short 440 Hz test tone is available to check the output route. The tone and engine have not yet been manually verified in a real browser. Oscillator and filter workspace controls are still UI prototypes.
+The current oscillator is a first playable foundation, not the finished wavetable instrument. Filter, modulation, effects and preset loading are not connected yet. Production build and audible browser verification remain pending.
 
-## Product principles
+## Play locally
 
-- Real sound generation: controls must affect the audio engine, not just the UI.
-- Audio/UI separation: React renders controls; the audio engine owns synthesis and timing.
-- Progressive complexity: establish a reliable playable synth before advanced wavetable and modulation features.
-- Browser-first: no backend is required for the initial instrument.
-- Verifiable changes: every block has explicit acceptance criteria and a Git checkpoint.
-
-## Current interface
-
-- Synth workspace with oscillator A and filter control prototypes.
-- Preset selector with placeholder patch names (preset loading is not implemented).
-- Synth / Mod / FX navigation.
-- Master output gain and mute controls.
-- Power On / Power Off AudioContext lifecycle controls.
-- Short 440 Hz test tone for output-path verification.
-- Modulation and effects sections are layout placeholders.
-
-## Run locally
-
-Requirements: Node.js 18 or newer and npm.
+Requirements: Node.js 18+ and npm.
 
 ```bash
 npm install
 npm run dev
 ```
 
-Production verification:
+1. Open the local Vite URL in a supported browser.
+2. Press **Power On**.
+3. Hold the on-screen piano keys or use **A W S E D F T G Y H U J K**.
+4. Change waveform, level and tune while playing.
+5. Release the key to trigger the note release.
 
-```bash
-npm run typecheck
-npm run build
-npm run preview
-```
+Use headphones and start with a low master level.
+
+## Current implementation
+
+- Web Audio AudioContext lifecycle, master gain, volume and mute.
+- Short 440 Hz test tone.
+- Polyphonic native oscillators with note-on/note-off and short gain ramps.
+- Sine, sawtooth, square and triangle waveforms.
+- Live oscillator waveform, level and semitone tune settings.
+- Thirteen on-screen notes and computer-keyboard input.
+- Explicitly unimplemented: filter, ADSR controls, modulation, effects, real preset loading, MIDI and WAV export.
 
 ## Documentation
 
 - [Technical specification](docs/TECHNICAL_SPEC.md)
 - [Development workflow](docs/DEVELOPMENT_WORKFLOW.md)
 - [Implementation progress](docs/PROGRESS.md)
+
+## Verification
+
+The repository implementation is committed. Run npm run typecheck and npm run build; audible behavior must also be tested in a real browser. Do not treat a successful file commit as proof of a successful build or audio test.
