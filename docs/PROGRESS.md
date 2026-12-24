@@ -155,3 +155,15 @@ GitHub file updates were committed and fetched back. A successful GitHub Actions
 - [ ] Audibly verify tuning offsets, octave tracking, bend range/centre and smooth movement in a browser.
 - [ ] Test pitch bend while notes are held and during repeated note triggers.
 - [ ] Confirm TypeScript type-check and production build.
+
+
+### Block 2.14 — Unison and detune
+**Status:** Implemented and committed; CI verification and browser audio audition pending.
+- [x] Add 1/3/5/7-voice unison layers to each logical Oscillator A note voice without increasing the eight-note polyphony allocation count.
+- [x] Spread detuned copies symmetrically around the played pitch, with up to 50 cents total outer spread.
+- [x] Add stereo panning per unison layer with adjustable width.
+- [x] Compensate each layer by 1/√N to reduce level jumps as unison count increases.
+- [x] Keep unison layers under the parent voice's envelope, filter, pitch bend, note release and cleanup lifecycle.
+- [x] Smooth live detune and width changes; voice-count changes apply to subsequently triggered notes.
+- [ ] Verify pitch symmetry, stereo image, gain consistency and CPU use in a real browser.
+- [ ] Run type-check and production build.
