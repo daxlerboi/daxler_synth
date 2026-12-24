@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { AudioEngine } from "./audio/AudioEngine";
 import { Knob } from "./components/controls/Knob";
 import { Select } from "./components/controls/Select";
@@ -22,6 +22,10 @@ const presetOptions = [
   { label: "UKG Sub", value: "ukg-sub" },
 ];
 
+const computerKeys: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
+const noteNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const pianoNotes = Array.from({ length: 13 }, (_, offset) => ({ midi: 48 + offset, name: `${noteNames[offset % 12]}${Math.floor((48 + offset) / 12) - 1}`, black: [1, 3, 6, 8, 10].includes(offset % 12) }));
+
 const tabs: { id: WorkspaceTab; label: string; number: string }[] = [
   { id: "synth", label: "SYNTH", number: "01" },
   { id: "mod", label: "MOD", number: "02" },
@@ -42,6 +46,29 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const engineRef = useRef<AudioEngine | null>(null);
+  const settingsRef = useRef({ waveform, level, tune, enabled: oscillatorEnabled });
+  const pressedKeyboardRef = useRef(new Set<string>());
+  const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
+  settingsRef.current = { waveform, level, tune, enabled: oscillatorEnabled };
+
+  const startNote = (id: string, midi: number) => {
+    try {
+      const engine = engineRef.current;
+      if (!engine || audioStatus !== "ready" || !settingsRef.current.enabled) return;
+      const current = settingsRef.current;
+      engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
+      engine.noteOn(id, midi);
+      setPressedMidiNotes((notes) => notes.includes(midi) ? notes : [...notes, midi]);
+      setAudioError("");
+    } catch (error) {
+      setAudioError(error instanceof Error ? error.message : "Could not start oscillator voice.");
+    }
+  };
+
+  const endNote = (id: string, midi: number) => {
+    engineRef.current?.noteOff(id);
+    setPressedMidiNotes((notes) => notes.filter((note) => note !== midi));
+  };
 
   const getEngine = () => {
     if (!engineRef.current) engineRef.current = new AudioEngine();
@@ -52,6 +79,8 @@ export default function App() {
     if (audioStatus === "ready") {
       try {
         await engineRef.current?.stop();
+        pressedKeyboardRef.current.clear();
+        setPressedMidiNotes([]);
         setAudioStatus("offline");
         setAudioError("");
       } catch {
@@ -81,6 +110,55 @@ export default function App() {
     } catch (error) {
       setAudioError(error instanceof Error ? error.message : "Test tone could not play.");
     }
+  };
+
+  useEffect(() => {
+    if (audioStatus !== "ready") return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (["INPUT", "SELECT", "TEXTAREA"].includes(target.tagName) || target.isContentEditable)) return;
+      const key = event.key.toLowerCase();
+      const offset = computerKeys[key];
+      if (offset === undefined) return;
+      event.preventDefault();
+      const id = `kbd:${key}:${48 + offset}`;
+      if (pressedKeyboardRef.current.has(id)) return;
+      pressedKeyboardRef.current.add(id);
+      startNote(id, 48 + offset);
+    };
+    const onKeyUp = (event: KeyboardEvent) => {
+      const key = event.key.toLowerCase();
+      const offset = computerKeys[key];
+      if (offset === undefined) return;
+      const id = `kbd:${key}:${48 + offset}`;
+      if (!pressedKeyboardRef.current.delete(id)) return;
+      endNote(id, 48 + offset);
+    };
+    const releaseAll = () => {
+      for (const id of pressedKeyboardRef.current) {
+        const midi = Number(id.split(":").at(-1));
+        engineRef.current?.noteOff(id);
+        setPressedMidiNotes((notes) => notes.filter((note) => note !== midi));
+      }
+      pressedKeyboardRef.current.clear();
+      engineRef.current?.releaseAllNotes();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    window.addEventListener("keyup", onKeyUp);
+    window.addEventListener("blur", releaseAll);
+    return () => {
+      window.removeEventListener("keydown", onKeyDown);
+      window.removeEventListener("keyup", onKeyUp);
+      window.removeEventListener("blur", releaseAll);
+      releaseAll();
+    };
+  }, [audioStatus]);
+
+  const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune });
   };
 
   const handleMasterVolume = (value: number) => {
@@ -160,17 +238,17 @@ export default function App() {
             {audioError && <p className="audio-error" role="alert">{audioError}</p>}
             <div className="panel-heading workspace-panel-heading">
               <div><span className="panel-index">A / 01</span><h2>OSCILLATOR A</h2></div>
-              <Toggle label="Enabled" checked={oscillatorEnabled} onChange={setOscillatorEnabled} />
+              <Toggle label="Enabled" checked={oscillatorEnabled} onChange={(enabled) => { setOscillatorEnabled(enabled); if (!enabled) { engineRef.current?.releaseAllNotes(); pressedKeyboardRef.current.clear(); setPressedMidiNotes([]); } }} />
             </div>
             <div className="workspace-grid">
               <section className="instrument-panel oscillator-panel">
                 <WaveformDisplay type={waveform} />
                 <div className="selector-row">
                   <Select label="WAVEFORM" value={waveform} options={waveformOptions}
-                    onChange={(value) => setWaveform(value as WaveformType)} />
+                    onChange={(value) => { const next = value as WaveformType; setWaveform(next); syncOscillatorSettings({ waveform: next }); }} />
                   <div className="knob-row">
-                    <Knob label="LEVEL" value={level} min={0} max={100} unit="%" onChange={setLevel} />
-                    <Knob label="TUNE" value={tune} min={-24} max={24} unit=" st" onChange={setTune} />
+                    <Knob label="LEVEL" value={level} min={0} max={100} unit="%" onChange={(value) => { setLevel(value); syncOscillatorSettings({ level: value }); }} />
+                    <Knob label="TUNE" value={tune} min={-24} max={24} unit=" st" onChange={(value) => { setTune(value); syncOscillatorSettings({ tune: value }); }} />
                   </div>
                 </div>
               </section>
@@ -184,9 +262,16 @@ export default function App() {
                   <Knob label="RESONANCE" value={resonance} min={0} max={100} unit="%" size={68} onChange={setResonance} />
                 </div>
                 <Slider label="CUTOFF RANGE" value={cutoff} min={20} max={20000} step={10} unit=" Hz" onChange={setCutoff} />
-                <p className="panel-note">The master output and test tone use the live Web Audio engine. Oscillator and filter controls are still UI prototypes.</p>
+                <p className="panel-note">Waveform, level and tune now drive live oscillator voices. Filter controls remain a UI prototype.</p>
               </section>
             </div>
+            <section className="keyboard-panel" aria-label="Playable keyboard">
+              <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
+              <div className="piano-keys">{pianoNotes.map((note) => (
+                <button key={note.midi} type="button" className={`piano-key ${note.black ? "black" : "white"} ${pressedMidiNotes.includes(note.midi) ? "pressed" : ""}`} aria-label={`Play ${note.name}`} aria-pressed={pressedMidiNotes.includes(note.midi)} disabled={audioStatus !== "ready" || !oscillatorEnabled} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${note.midi}`, note.midi); }} onPointerUp={() => endNote(`pointer:${note.midi}`, note.midi)} onPointerCancel={() => endNote(`pointer:${note.midi}`, note.midi)} onLostPointerCapture={() => endNote(`pointer:${note.midi}`, note.midi)}>{note.name}</button>
+              ))}</div>
+              <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release to stop it." : "Power on the audio engine to play notes."}</p>
+            </section>
             <div className="module-placeholder-row">
               <div><span className="panel-index">C / 03</span><strong>OSCILLATOR B</strong><small>SECOND SOURCE · COMING NEXT</small></div>
               <div><span className="panel-index">D / 04</span><strong>AMP ENVELOPE</strong><small>VOICE SHAPING · PLANNED</small></div>
@@ -223,7 +308,7 @@ export default function App() {
 
       <footer className="footer">
         <span>DAXLER SYNTH</span>
-        <span>STAGE 2 · AUDIO ENGINE FOUNDATION</span>
+        <span>STAGE 2 · PLAYABLE OSCILLATOR</span>
       </footer>
     </main>
   );
