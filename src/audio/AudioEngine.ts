@@ -371,7 +371,6 @@ export class AudioEngine {
     envelopeGain.gain.setValueAtTime(0.0001, now);
     envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
     envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain * noteVelocity), decayEnd);
-    levelGain.gain.setValueAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE : 0, now);
     levelGainB.gain.setValueAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now);
     subLevelGain.gain.setValueAtTime(this.subEnabled ? this.subLevel * VOICE_LEVEL_SCALE : 0, now);
     noiseLevelGain.gain.setValueAtTime(this.noiseEnabled ? this.noiseLevel * VOICE_LEVEL_SCALE : 0, now);
