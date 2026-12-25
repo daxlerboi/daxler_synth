@@ -771,9 +771,8 @@ export default function App() {
             <Slider label="GLIDE TIME" value={glideTime} min={0} max={2000} step={10} unit=" ms" onChange={(value) => syncGlideSettings({ time: value })} />
             <Toggle label="LEGATO ONLY" checked={legatoOnly} onChange={(value) => syncGlideSettings({ legatoOnly: value })} />
               <p className="panel-note">A ±2-semitone bend affects Oscillator A, B and Sub in real time. Fine tuning is measured in cents.</p>
-            </details>
-
             </section>
+            </details>
 
             <details className="mobile-foldout" open>
               <summary><span>UNISON & WIDTH</span><small>Voice count · Stereo · Phase</small></summary>
@@ -787,9 +786,8 @@ export default function App() {
                 <Select label="OSCILLATOR PHASE" value={phaseMode} options={phaseModeOptions} onChange={(value) => syncPhaseSettings({ mode: value as "reset" | "random" })} />
               </div>
               <p className="panel-note">Up to 7 detuned A oscillators per note, spread across the stereo field. Phase mode controls each note’s starting phase; unison phase spread offsets the added layers. Phase changes apply to new notes. Gain is compensated by 1/√N.</p>
-            </details>
-
             </section>
+            </details>
 
             <div className="panel-heading workspace-panel-heading">
               <div><span className="panel-index">A / 01</span><h2>OSCILLATOR A</h2></div>
