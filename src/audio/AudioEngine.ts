@@ -69,6 +69,8 @@ const VOICE_LEVEL_SCALE = 0.18;
 export class AudioEngine {
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private waveshaper: WaveShaperNode | null = null;
+  private distortionAmount = 0;
   private masterVolume = 0.75;
   private pan = 0;
   private muted = false;
@@ -110,6 +112,8 @@ export class AudioEngine {
     if (!this.context || this.context.state === "closed") {
       const context = new AudioContext();
       const masterGain = context.createGain();
+      const waveshaper = context.createWaveShaper();
+      waveshaper.oversample = "4x";
       const safetyCompressor = context.createDynamicsCompressor();
       masterGain.gain.value = this.muted ? 0 : this.masterVolume;
       safetyCompressor.threshold.value = -3;
@@ -117,15 +121,24 @@ export class AudioEngine {
       safetyCompressor.ratio.value = 20;
       safetyCompressor.attack.value = 0.003;
       safetyCompressor.release.value = 0.12;
-      masterGain.connect(safetyCompressor);
+      masterGain.connect(waveshaper);
+      waveshaper.connect(safetyCompressor);
       safetyCompressor.connect(context.destination);
       this.context = context;
       this.masterGain = masterGain;
+      this.waveshaper = waveshaper;
+      this.applyDistortionCurve();
     }
     if (this.context.state !== "running") await this.context.resume();
     if (this.context.state !== "running") {
       throw new Error("The browser did not allow the audio engine to start.");
     }
+  }
+
+  setDistortion(amount: number): void {
+    if (!Number.isFinite(amount)) return;
+    this.distortionAmount = this.clamp(amount, 0, 100);
+    this.applyDistortionCurve();
   }
 
   setMasterVolume(value: number): void {
@@ -520,6 +533,7 @@ export class AudioEngine {
     this.voices.clear();
     this.context = null;
     this.masterGain = null;
+    this.waveshaper = null;
     if (context && context.state !== "closed") await context.close();
   }
 
@@ -626,6 +640,23 @@ export class AudioEngine {
 
   private clamp(value: number, min: number, max: number): number {
     return Math.min(max, Math.max(min, value));
+  }
+
+  private applyDistortionCurve(): void {
+    if (!this.waveshaper) return;
+    if (this.distortionAmount <= 0) {
+      this.waveshaper.curve = null;
+      return;
+    }
+    const samples = 2048;
+    const curve = new Float32Array(samples);
+    const drive = 1 + this.distortionAmount * 0.28;
+    const normalizer = Math.tanh(drive);
+    for (let index = 0; index < samples; index += 1) {
+      const input = (index * 2) / (samples - 1) - 1;
+      curve[index] = Math.tanh(input * drive) / normalizer;
+    }
+    this.waveshaper.curve = curve;
   }
 
   private applyMasterGain(): void {
