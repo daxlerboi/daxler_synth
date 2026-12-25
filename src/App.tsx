@@ -629,6 +629,17 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    const syncFoldouts = () => {
+      document.querySelectorAll<HTMLDetailsElement>(".mobile-foldout").forEach((item) => {
+        item.open = window.matchMedia("(min-width: 621px)").matches;
+      });
+    };
+    syncFoldouts();
+    window.addEventListener("resize", syncFoldouts);
+    return () => window.removeEventListener("resize", syncFoldouts);
+  }, []);
+
+  useEffect(() => {
     try {
       const saved = JSON.parse(window.localStorage.getItem("daxler-synth-user-patches-v1") || "{}") as Record<string, unknown>;
       setSavedPatchNames(Object.keys(saved).sort((a, b) => a.localeCompare(b)));
@@ -748,6 +759,8 @@ export default function App() {
               </div>
             </section>
             {audioError && <p className="audio-error" role="alert">{audioError}</p>}
+            <details className="mobile-foldout" open>
+              <summary><span>PERFORMANCE</span><small>Pitch · Glide · Pan</small></summary>
             <section className="pitch-control-panel" aria-label="Pitch bend controls">
               <div className="pitch-control-heading">
                 <div><span className="panel-index">PERFORMANCE / PITCH</span><strong>PITCH BEND</strong></div>
@@ -758,8 +771,12 @@ export default function App() {
             <Slider label="GLIDE TIME" value={glideTime} min={0} max={2000} step={10} unit=" ms" onChange={(value) => syncGlideSettings({ time: value })} />
             <Toggle label="LEGATO ONLY" checked={legatoOnly} onChange={(value) => syncGlideSettings({ legatoOnly: value })} />
               <p className="panel-note">A ±2-semitone bend affects Oscillator A, B and Sub in real time. Fine tuning is measured in cents.</p>
+            </details>
+
             </section>
 
+            <details className="mobile-foldout" open>
+              <summary><span>UNISON & WIDTH</span><small>Voice count · Stereo · Phase</small></summary>
             <section className="unison-panel" aria-label="Unison and detune controls">
               <div className="unison-heading"><div><span className="panel-index">OSCILLATOR A / WIDTH</span><h2>UNISON &amp; DETUNE</h2></div><span className="module-status">LIVE · NEW NOTES FOR VOICE COUNT</span></div>
               <div className="unison-controls">
@@ -770,6 +787,8 @@ export default function App() {
                 <Select label="OSCILLATOR PHASE" value={phaseMode} options={phaseModeOptions} onChange={(value) => syncPhaseSettings({ mode: value as "reset" | "random" })} />
               </div>
               <p className="panel-note">Up to 7 detuned A oscillators per note, spread across the stereo field. Phase mode controls each note’s starting phase; unison phase spread offsets the added layers. Phase changes apply to new notes. Gain is compensated by 1/√N.</p>
+            </details>
+
             </section>
 
             <div className="panel-heading workspace-panel-heading">
@@ -789,6 +808,8 @@ export default function App() {
                   </div>
                 </div>
               </section>
+              <details className="mobile-foldout source-foldout" open>
+                <summary><span>OSCILLATOR B · SUB · NOISE</span><small>Additional sound sources</small></summary>
               <section className="instrument-panel oscillator-b-panel">
                 <div className="panel-heading">
                   <div><span className="panel-index">C / 03</span><h2>OSCILLATOR B</h2></div>
@@ -829,6 +850,7 @@ export default function App() {
                 </div>
                 <span className="module-status">{noiseEnabled ? "LIVE · TEXTURE SOURCE" : "DISABLED · ZERO LEVEL"}</span>
               </section>
+              </details>
               <section className="instrument-panel filter-panel">
                 <div className="panel-heading">
                   <div><span className="panel-index">B / 02</span><h2>FILTER</h2></div>
@@ -842,7 +864,10 @@ export default function App() {
                 <Slider label="CUTOFF RANGE" value={cutoff} min={20} max={20000} step={10} unit=" Hz" onChange={(value) => { setCutoff(value); syncFilterSettings({ cutoff: value }); }} />
                 <p className="panel-note">Cutoff and resonance are smoothed on every active voice. Resonance controls filter Q.</p>
               </section>
+
             </div>
+            <details className="mobile-foldout envelope-foldout" open>
+              <summary><span>ENVELOPES</span><small>Amp · Pitch · Filter ADSR</small></summary>
             <section className="envelope-panel" aria-label="Amplitude envelope">
               <div className="envelope-heading"><div><span className="panel-index">VOICE / ENV</span><h2>AMP ENVELOPE · ADSR</h2></div><span className="module-status">LIVE · NEXT NOTE</span></div>
               <div className="envelope-controls">
@@ -881,6 +906,7 @@ export default function App() {
               </div>
               <p className="panel-note">Each note gets its own filter movement. Amount is measured in semitones relative to the cutoff.</p>
             </section>
+            </details>
             <section className="keyboard-panel" aria-label="Playable keyboard">
               <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD · 5 OCTAVES</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
               <div className="keyboard-toolbar"><div className="octave-controls">
