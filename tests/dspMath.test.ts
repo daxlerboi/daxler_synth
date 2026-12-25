@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  calculateEnvelopeLevel,
   calculateFilterEnvelopeAmount,
   calculateUnisonLayerPitch,
   scaleLevelByVelocity,
@@ -38,6 +39,18 @@ describe("filter envelope calculations", () => {
   it("releases smoothly from the measured release-start amount", () => {
     expect(calculateFilterEnvelopeAmount(envelope, 12, 0, 0.4, 3, 0.5)).toBeCloseTo(1.5);
     expect(calculateFilterEnvelopeAmount(envelope, 12, 0, 0.4, 3, 0.6)).toBeCloseTo(0);
+  });
+});
+
+describe("pitch envelope ADSR calculations", () => {
+  const envelope = { attack: 0.1, decay: 0.2, sustain: 0.25 };
+  it("rises through attack and decays to sustain", () => {
+    expect(calculateEnvelopeLevel(envelope, 1, 1.05)).toBeCloseTo(0.5);
+    expect(calculateEnvelopeLevel(envelope, 1, 1.2)).toBeCloseTo(0.625);
+    expect(calculateEnvelopeLevel(envelope, 1, 1.4)).toBeCloseTo(0.25);
+  });
+  it("clamps pre-attack elapsed time to zero", () => {
+    expect(calculateEnvelopeLevel(envelope, 1, 0.5)).toBe(0);
   });
 });
 
