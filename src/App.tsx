@@ -6,6 +6,10 @@ import { Slider } from "./components/controls/Slider";
 import { Toggle } from "./components/controls/Toggle";
 import { WaveformDisplay, type WaveformType } from "./components/displays/WaveformDisplay";
 
+type MidiMessageLike = { data: Uint8Array };
+type MidiInputLike = { onmidimessage: ((event: MidiMessageLike) => void) | null };
+type MidiAccessLike = { inputs: { values(): IterableIterator<MidiInputLike> }; onstatechange: (() => void) | null };
+
 type WorkspaceTab = "synth" | "mod" | "fx";
 
 const filterModeOptions = [
@@ -80,6 +84,9 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const [savedPatchNames, setSavedPatchNames] = useState<string[]>([]);
+  const [midiEnabled, setMidiEnabled] = useState(false);
+  const [midiMessage, setMidiMessage] = useState("MIDI NOT CONNECTED");
+  const midiAccessRef = useRef<MidiAccessLike | null>(null);
   const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
   const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
@@ -216,6 +223,48 @@ export default function App() {
     } catch (error) {
       setAudioStatus("error");
       setAudioError(error instanceof Error ? error.message : "Audio engine failed to start.");
+    }
+  };
+
+  const handleMidiToggle = async () => {
+    if (midiEnabled && midiAccessRef.current) {
+      for (const input of midiAccessRef.current.inputs.values()) input.onmidimessage = null;
+      midiAccessRef.current.onstatechange = null;
+      midiAccessRef.current = null;
+      setMidiEnabled(false);
+      setMidiMessage("MIDI DISCONNECTED");
+      for (const [id] of activeNoteIdsRef.current) {
+        if (id.startsWith("midi:")) endNote(id);
+      }
+      return;
+    }
+    const requestMIDIAccess = (navigator as Navigator & { requestMIDIAccess?: () => Promise<MidiAccessLike> }).requestMIDIAccess;
+    if (!requestMIDIAccess) {
+      setMidiMessage("WEB MIDI IS NOT SUPPORTED IN THIS BROWSER");
+      return;
+    }
+    try {
+      const access = await requestMIDIAccess.call(navigator);
+      const attachInputs = () => {
+        for (const input of access.inputs.values()) {
+          input.onmidimessage = (event) => {
+            const [status, note, velocityByte] = event.data;
+            if (status === undefined || note === undefined || velocityByte === undefined) return;
+            const command = status & 0xf0;
+            const channel = status & 0x0f;
+            const id = `midi:${channel}:${note}`;
+            if (command === 0x90 && velocityByte > 0) startNote(id, note, velocityByte / 127);
+            else if (command === 0x80 || (command === 0x90 && velocityByte === 0)) endNote(id);
+          };
+        }
+      };
+      midiAccessRef.current = access;
+      attachInputs();
+      access.onstatechange = attachInputs;
+      setMidiEnabled(true);
+      setMidiMessage("MIDI INPUT READY");
+    } catch {
+      setMidiMessage("MIDI ACCESS WAS DENIED");
     }
   };
 
@@ -621,7 +670,10 @@ export default function App() {
             </section>
             <section className="keyboard-panel" aria-label="Playable keyboard">
               <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD · 5 OCTAVES</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
-              <div className="keyboard-toolbar"><div className="octave-controls"><button type="button" onClick={() => changeOctave(-1)} disabled={octaveShift <= -2}>− OCTAVE</button><span>OCTAVE SHIFT {octaveShift > 0 ? `+${octaveShift}` : octaveShift}</span><button type="button" onClick={() => changeOctave(1)} disabled={octaveShift >= 2}>+ OCTAVE</button></div><span className="active-voice-count">{pressedMidiNotes.length} ACTIVE {pressedMidiNotes.length === 1 ? "NOTE" : "NOTES"}</span></div>
+              <div className="keyboard-toolbar"><div className="octave-controls">
+                <button type="button" onClick={handleMidiToggle} disabled={audioStatus !== "ready"}>{midiEnabled ? "DISCONNECT MIDI" : "ENABLE MIDI"}</button>
+                <span>{midiMessage}</span>
+              </div><div className="octave-controls"><button type="button" onClick={() => changeOctave(-1)} disabled={octaveShift <= -2}>− OCTAVE</button><span>OCTAVE SHIFT {octaveShift > 0 ? `+${octaveShift}` : octaveShift}</span><button type="button" onClick={() => changeOctave(1)} disabled={octaveShift >= 2}>+ OCTAVE</button></div><span className="active-voice-count">{pressedMidiNotes.length} ACTIVE {pressedMidiNotes.length === 1 ? "NOTE" : "NOTES"}</span></div>
               <div className="piano-scroll"><div className="piano-keys">{pianoOffsets.map((offset) => {
                 const midi = 36 + octaveShift * 12 + offset;
                 const black = [1, 3, 6, 8, 10].includes(offset % 12);
