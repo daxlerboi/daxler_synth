@@ -55,4 +55,4 @@ Use headphones and start with a low master level.
 
 ## Verification
 
-The repository implementation is committed. Run `npm run lint`, `npm test`, `npm run typecheck` and `npm run build`. Use `npm run format` to apply the configured Prettier style; audible behavior must also be tested in a real browser. Do not treat a successful file commit as proof of a successful build or audio test.
+The automated suite now includes AudioEngine voice-stealing, note-release, FX-routing, rapid-retrigger and AudioContext restart tests, plus imported-patch parameter-boundary tests. CI also prints the detailed npm audit advisories so dependency risks can be reviewed. These automated checks do not replace listening in a real browser or testing physical MIDI hardware.\n\nThe repository implementation is committed. Run `npm run lint`, `npm test`, `npm run typecheck` and `npm run build`. Use `npm run format` to apply the configured Prettier style; audible behavior must also be tested in a real browser. Do not treat a successful file commit as proof of a successful build or audio test.
