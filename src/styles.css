@@ -657,3 +657,162 @@ button:focus-visible, select:focus-visible, input:focus-visible {
 @media (prefers-reduced-motion: reduce) {
   .instrument-panel, button { transition: none !important; }
 }
+
+
+/* Mobile-first compact layout: tuned for narrow Android screens */
+@media (max-width: 620px) {
+  html, body { width: 100%; overflow-x: hidden; }
+  .app-shell { width: calc(100% - 16px); }
+  .topbar, .synth-topbar { min-height: 54px; }
+  .brand { gap: 8px; font-size: 10px; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 8px; }
+  .build-label, .workspace-version { display: none; }
+
+  .workspace-intro { padding: 20px 2px 15px; }
+  .workspace-intro .eyebrow { font-size: 8px; }
+  .workspace-title { margin: 7px 0 5px; font-size: clamp(34px, 11vw, 46px); }
+  .workspace-subtitle { max-width: 330px; font-size: 11px; line-height: 1.45; }
+
+  .synth-frame { margin-bottom: 28px; border-radius: 10px; }
+  .preset-bar { min-height: 0; padding: 11px; gap: 9px; }
+  .preset-identity { min-width: 0; }
+  .preset-caption { font-size: 7px; }
+  .preset-identity strong { font-size: 13px; }
+  .preset-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 7px;
+    width: 100%;
+  }
+  .preset-actions > * { min-width: 0; max-width: 100%; }
+  .preset-actions .select-control { width: 100%; }
+  .preset-actions select { width: 100%; min-width: 0; min-height: 34px; font-size: 10px; }
+  .preset-actions .audio-power-button { min-height: 34px; padding: 0 7px; font-size: 7px; }
+  .save-state { grid-column: 1 / -1; font-size: 8px; }
+
+  .workspace-tabs {
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    min-height: 45px;
+    gap: 0;
+    justify-content: space-around;
+    padding: 0 8px;
+    background: rgba(10,16,17,.96);
+    backdrop-filter: blur(12px);
+  }
+  .workspace-tab { min-height: 45px; padding: 0 12px; font-size: 9px; }
+  .workspace-tab span { margin-right: 5px; }
+  .tabs-status { display: none; }
+  .workspace-content { padding: 8px; }
+
+  .master-output-panel {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 11px;
+  }
+  .master-output-title { display: flex; align-items: center; justify-content: space-between; }
+  .master-output-controls {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: 8px;
+  }
+  .master-output-controls .slider-control { grid-column: 1 / -1; }
+  .master-output-controls .test-tone-button { min-height: 32px; }
+  .pitch-control-panel, .unison-panel { margin-bottom: 8px; padding: 12px; }
+  .pitch-control-panel .panel-note,
+  .unison-panel > .panel-note,
+  .instrument-panel .panel-note,
+  .envelope-panel > .panel-note,
+  .tab-placeholder > p:not(.eyebrow) { display: none; }
+  .pitch-control-panel .slider-control { margin: 8px 0; }
+  .pitch-control-panel .toggle-control { margin-top: 7px; }
+  .unison-controls {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    align-items: center;
+    gap: 10px;
+  }
+  .unison-controls > * { min-width: 0; }
+  .workspace-panel-heading { margin: 13px 2px 8px; }
+  .workspace-panel-heading h2 { font-size: 10px; }
+
+  .workspace-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 8px;
+  }
+  .instrument-panel {
+    min-width: 0;
+    padding: 11px 9px;
+    border-radius: 9px;
+  }
+  .instrument-panel .panel-heading { gap: 5px; margin-bottom: 9px; }
+  .instrument-panel h2 { font-size: 9px; letter-spacing: .09em; }
+  .panel-index { font-size: 7px; }
+  .module-status { font-size: 7px; line-height: 1.35; }
+  .oscillator-panel { grid-column: 1 / -1; }
+  .oscillator-panel .waveform-display { margin-bottom: 9px; }
+  .selector-row { grid-template-columns: minmax(0,.8fr) minmax(0,1.2fr); gap: 8px; }
+  .knob-row { justify-content: space-around; gap: 5px; }
+  .knob-control { min-width: 0; }
+  .knob-control label, .slider-control label, .select-control label {
+    font-size: 7px;
+    letter-spacing: .04em;
+  }
+  .knob { max-width: 54px; }
+  .filter-controls { justify-content: space-around; gap: 5px; }
+  .sub-controls, .noise-controls { display: flex; align-items: center; gap: 8px; }
+  .sub-octave-readout strong, .noise-readout strong { font-size: 10px; }
+  .sub-octave-readout span, .noise-readout span { font-size: 7px; }
+  .instrument-panel select { width: 100%; min-width: 0; min-height: 32px; font-size: 10px; }
+  .instrument-panel .toggle-control { font-size: 9px; }
+  .instrument-panel .slider-control { margin: 8px 0; }
+
+  .envelope-panel { margin-top: 8px; padding: 12px 10px; }
+  .envelope-heading { gap: 8px; margin-bottom: 9px; }
+  .envelope-heading h2 { font-size: 9px; letter-spacing: .08em; }
+  .envelope-controls {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0,1fr));
+    gap: 4px;
+    justify-items: center;
+  }
+  .envelope-controls .knob-control { width: 100%; }
+  .envelope-controls .knob { max-width: 48px; }
+  .filter-envelope-amount { margin: 8px 0; }
+  .filter-envelope-amount .panel-note { display: none; }
+  .pitch-envelope-controls { grid-template-columns: repeat(4, minmax(0,1fr)); }
+
+  .keyboard-panel { margin-top: 8px; padding: 12px 9px; }
+  .keyboard-heading { display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin-bottom: 9px; }
+  .keyboard-heading strong { font-size: 9px; }
+  .keyboard-heading > span { font-size: 7px; }
+  .keyboard-toolbar { display: flex; flex-direction: column; gap: 8px; padding: 8px 0; }
+  .octave-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .octave-controls button { min-height: 30px; padding: 0 8px; font-size: 8px; }
+  .octave-controls span { font-size: 7px; }
+  .piano-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; padding: 4px 2px 9px; }
+  .piano-keys { width: max-content; min-width: max-content; gap: 2px; }
+  .piano-key { flex: 0 0 29px; min-height: 92px; font-size: 8px; }
+  .piano-key.black { flex: 0 0 21px; min-height: 59px; }
+  .keyboard-hint { margin: 8px 0 0; font-size: 8px; line-height: 1.4; }
+
+  .placeholder-grid { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .fx-module, .placeholder-grid article { min-width: 0; padding: 12px; }
+  .tab-placeholder h2 { font-size: 19px; }
+  .footer { padding: 13px 0 20px; font-size: 7px; }
+}
+@media (max-width: 380px) {
+  .app-shell { width: calc(100% - 12px); }
+  .workspace-content { padding: 6px; }
+  .workspace-grid { gap: 6px; }
+  .instrument-panel { padding: 9px 7px; }
+  .instrument-panel h2 { font-size: 8px; }
+  .knob-control label, .slider-control label { font-size: 6px; }
+  .piano-key { flex-basis: 26px; }
+  .piano-key.black { flex-basis: 19px; }
+}
