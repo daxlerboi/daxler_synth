@@ -76,8 +76,6 @@ const DEFAULT_FILTER_ENVELOPE: FilterEnvelope = { attack: 0.005, decay: 0.35, su
 const DEFAULT_PITCH_ENVELOPE: PitchEnvelope = { amount: 0, attack: 0.005, decay: 0.12, sustain: 0, release: 0.1 };
 
 
-const hardSyncWaveCache = new WeakMap<BaseAudioContext, Map<string, PeriodicWave>>();
-
 type WaveCoefficients = { real: Float32Array; imag: Float32Array };
 
 const hardSyncWaveCache = new WeakMap<BaseAudioContext, Map<string, PeriodicWave>>();
