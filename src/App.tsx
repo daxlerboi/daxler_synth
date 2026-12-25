@@ -64,6 +64,10 @@ export default function App() {
   const [distortion, setDistortion] = useState(0);
   const [glideTime, setGlideTime] = useState(0);
   const [legatoOnly, setLegatoOnly] = useState(true);
+  const [delayTime, setDelayTime] = useState(320);
+  const [delayFeedback, setDelayFeedback] = useState(28);
+  const [delayMix, setDelayMix] = useState(0);
+  const [reverbMix, setReverbMix] = useState(0);
   const [unisonVoices, setUnisonVoices] = useState(1);
   const [unisonDetune, setUnisonDetune] = useState(18);
   const [unisonWidth, setUnisonWidth] = useState(65);
@@ -91,7 +95,7 @@ export default function App() {
   const midiAccessRef = useRef<MidiAccessLike | null>(null);
   const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
@@ -115,6 +119,8 @@ export default function App() {
       engine.setPan(current.pan);
       engine.setDistortion(current.distortion);
       engine.setGlideSettings({ time: current.glideTime / 1000, legatoOnly: current.legatoOnly });
+      engine.setDelaySettings({ time: current.delayTime / 1000, feedback: current.delayFeedback / 100, mix: current.delayMix / 100 });
+      engine.setReverbMix(current.reverbMix / 100);
       engine.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
@@ -222,6 +228,8 @@ export default function App() {
       engine.setMasterVolume(masterVolume / 100);
       engine.setMuted(muted);
       engine.setDistortion(settingsRef.current.distortion);
+      engine.setDelaySettings({ time: settingsRef.current.delayTime / 1000, feedback: settingsRef.current.delayFeedback / 100, mix: settingsRef.current.delayMix / 100 });
+      engine.setReverbMix(settingsRef.current.reverbMix / 100);
       setAudioStatus("ready");
     } catch (error) {
       setAudioStatus("error");
@@ -372,6 +380,23 @@ export default function App() {
     engineRef.current?.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
   };
 
+  const syncDelaySettings = (next: { time?: number; feedback?: number; mix?: number }) => {
+    const current = { ...settingsRef.current, delayTime: next.time ?? settingsRef.current.delayTime, delayFeedback: next.feedback ?? settingsRef.current.delayFeedback, delayMix: next.mix ?? settingsRef.current.delayMix };
+    settingsRef.current = current;
+    setPreset("custom");
+    if (next.time !== undefined) setDelayTime(next.time);
+    if (next.feedback !== undefined) setDelayFeedback(next.feedback);
+    if (next.mix !== undefined) setDelayMix(next.mix);
+    engineRef.current?.setDelaySettings({ time: current.delayTime / 1000, feedback: current.delayFeedback / 100, mix: current.delayMix / 100 });
+  };
+
+  const syncReverbMix = (value: number) => {
+    setReverbMix(value);
+    settingsRef.current = { ...settingsRef.current, reverbMix: value };
+    setPreset("custom");
+    engineRef.current?.setReverbMix(value / 100);
+  };
+
   const syncGlideSettings = (next: { time?: number; legatoOnly?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
@@ -476,7 +501,9 @@ export default function App() {
           setPreset("custom");
           setWaveform(current.waveform); setLevel(current.level); setTune(current.tune); setFineTune(current.fineTune);
           setPitchBend(current.pitchBend); setPan(current.pan ?? 0); setDistortion(current.distortion ?? 0);
-          setGlideTime(current.glideTime ?? 0); setLegatoOnly(current.legatoOnly ?? true); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
+          setGlideTime(current.glideTime ?? 0); setLegatoOnly(current.legatoOnly ?? true);
+          setDelayTime(current.delayTime ?? 320); setDelayFeedback(current.delayFeedback ?? 28);
+          setDelayMix(current.delayMix ?? 0); setReverbMix(current.reverbMix ?? 0); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
           setUnisonWidth(current.unisonWidth); setOscillatorEnabled(current.enabled);
           setWaveformB(current.waveformB); setLevelB(current.levelB); setTuneB(current.tuneB); setFineTuneB(current.fineTuneB);
           setOscillatorBEnabled(current.oscillatorBEnabled); setSubEnabled(current.subEnabled); setSubLevel(current.subLevel);
@@ -498,7 +525,7 @@ export default function App() {
     } catch {
       setAudioError("Could not save the current patch in this browser.");
     }
-  }, [waveform, level, pan, distortion, glideTime, legatoOnly, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
+  }, [waveform, level, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
 
   return (
     <main className="app-shell">
@@ -721,8 +748,8 @@ export default function App() {
             <p>Effects will be implemented after the core voice engine. These are planned slots, not active processors.</p>
             <div className="placeholder-grid">
               <article className="fx-module"><span className="panel-index">FX 01 · MASTER BUS</span><strong>DISTORTION / SOFT CLIP</strong><small>DRIVE · OVERSAMPLED 4×</small><Slider label="DRIVE" value={distortion} min={0} max={100} unit="%" onChange={syncDistortion} /><span className="module-status">{distortion > 0 ? "ACTIVE · MASTER SATURATION" : "BYPASSED"}</span></article>
-              <article><span className="panel-index">FX 02</span><strong>DELAY</strong><small>TIME · FEEDBACK · MIX</small><span className="module-status">PLANNED</span></article>
-              <article><span className="panel-index">FX 03</span><strong>REVERB</strong><small>SIZE · DAMPING · MIX</small><span className="module-status">PLANNED</span></article>
+              <article className="fx-module"><span className="panel-index">FX 02 · STEREO ECHO</span><strong>DELAY</strong><Slider label="TIME" value={delayTime} min={10} max={1500} step={10} unit=" ms" onChange={(value) => syncDelaySettings({ time: value })} /><Slider label="FEEDBACK" value={delayFeedback} min={0} max={85} unit="%" onChange={(value) => syncDelaySettings({ feedback: value })} /><Slider label="MIX" value={delayMix} min={0} max={100} unit="%" onChange={(value) => syncDelaySettings({ mix: value })} /><span className="module-status">{delayMix > 0 ? "ACTIVE · DELAY" : "BYPASSED"}</span></article>
+              <article className="fx-module"><span className="panel-index">FX 03 · CONVOLUTION</span><strong>REVERB</strong><small>GENERATED 1.8 S ROOM IMPULSE</small><Slider label="WET MIX" value={reverbMix} min={0} max={100} unit="%" onChange={syncReverbMix} /><span className="module-status">{reverbMix > 0 ? "ACTIVE · REVERB" : "BYPASSED"}</span></article>
             </div>
           </div>
         )}
