@@ -153,6 +153,8 @@ export class AudioEngine {
           channel[sample] = (Math.random() * 2 - 1) * decay * 0.25;
         }
       }
+      // Preserve the intentionally quiet generated impulse; browser normalization would undo its scaling.
+      convolver.normalize = false;
       convolver.buffer = impulse;
       delayNode.delayTime.value = this.delayTime;
       delayFeedback.gain.value = this.delayFeedbackAmount;
@@ -165,7 +167,6 @@ export class AudioEngine {
       safetyCompressor.ratio.value = 20;
       safetyCompressor.attack.value = 0.003;
       safetyCompressor.release.value = 0.12;
-      masterGain.connect(waveshaper);
       waveshaper.connect(dryGain);
       dryGain.connect(effectSum);
       waveshaper.connect(delayNode);
@@ -177,7 +178,9 @@ export class AudioEngine {
       convolver.connect(reverbWetGain);
       reverbWetGain.connect(effectSum);
       effectSum.connect(safetyCompressor);
-      safetyCompressor.connect(context.destination);
+      // Keep user volume and mute after the entire FX chain so they change output level, not drive.
+      safetyCompressor.connect(masterGain);
+      masterGain.connect(context.destination);
       this.context = context;
       this.masterGain = masterGain;
       this.waveshaper = waveshaper;
@@ -675,7 +678,13 @@ export class AudioEngine {
     voice.levelGainB.disconnect();
     voice.subLevelGain.disconnect();
     voice.noiseLevelGain.disconnect();
-    this.lfoGain?.disconnect(voice.filter.detune);
+    // A voice may outlive its AudioContext during shutdown/restart. The engine's
+    // current LFO can then belong to a different context, so guard this cross-context disconnect.
+    try {
+      this.lfoGain?.disconnect(voice.filter.detune);
+    } catch {
+      // The source may already be disconnected or belong to a closed AudioContext.
+    }
     voice.filter.disconnect();
     voice.voicePanner.disconnect();
     if (this.voices.get(id) === voice) this.voices.delete(id);
