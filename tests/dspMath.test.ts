@@ -3,6 +3,7 @@ import {
   calculateEnvelopeLevel,
   calculateFilterEnvelopeAmount,
   calculateUnisonLayerPitch,
+  calculateUnisonPhase,
   scaleLevelByVelocity,
 } from "../src/audio/dspMath";
 
@@ -59,5 +60,19 @@ describe("velocity scaling", () => {
     expect(scaleLevelByVelocity(0.8, 0.5)).toBeCloseTo(0.4);
     expect(scaleLevelByVelocity(0.8, 2)).toBeCloseTo(0.8);
     expect(scaleLevelByVelocity(0.8, -1)).toBe(0);
+  });
+});
+
+describe("unison phase distribution", () => {
+  it("keeps the base phase when there are no layers", () => {
+    expect(calculateUnisonPhase(0.25, 0, 0, 180)).toBeCloseTo(0.25);
+  });
+  it("distributes layers across the configured phase spread", () => {
+    expect(calculateUnisonPhase(0, 0, 2, 180)).toBeCloseTo(0.25);
+    expect(calculateUnisonPhase(0, 1, 2, 180)).toBeCloseTo(0.5);
+  });
+  it("wraps phase and clamps spread to one full cycle", () => {
+    expect(calculateUnisonPhase(0.9, 0, 1, 360)).toBeCloseTo(0.9);
+    expect(calculateUnisonPhase(0.9, 0, 1, 720)).toBeCloseTo(0.9);
   });
 });
