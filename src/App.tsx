@@ -402,10 +402,9 @@ export default function App() {
           && ["sine", "saw", "square", "triangle"].includes(current.waveformB)
           && ["lowpass", "highpass", "bandpass"].includes(current.filterMode)) {
           settingsRef.current = current;
-    setPreset("custom");
           setPreset("custom");
           setWaveform(current.waveform); setLevel(current.level); setTune(current.tune); setFineTune(current.fineTune);
-          setPitchBend(current.pitchBend); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
+          setPitchBend(current.pitchBend); setPan(current.pan ?? 0); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
           setUnisonWidth(current.unisonWidth); setOscillatorEnabled(current.enabled);
           setWaveformB(current.waveformB); setLevelB(current.levelB); setTuneB(current.tuneB); setFineTuneB(current.fineTuneB);
           setOscillatorBEnabled(current.oscillatorBEnabled); setSubEnabled(current.subEnabled); setSubLevel(current.subLevel);
