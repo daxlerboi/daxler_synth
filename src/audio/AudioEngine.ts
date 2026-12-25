@@ -76,7 +76,14 @@ const DEFAULT_FILTER_ENVELOPE: FilterEnvelope = { attack: 0.005, decay: 0.35, su
 const DEFAULT_PITCH_ENVELOPE: PitchEnvelope = { amount: 0, attack: 0.005, decay: 0.12, sustain: 0, release: 0.1 };
 
 
+const hardSyncWaveCache = new WeakMap<BaseAudioContext, Map<string, PeriodicWave>>();
+
 function createHardSyncWave(context: BaseAudioContext, waveform: OscillatorWaveform, ratio: number): PeriodicWave {
+  const key = `${waveform}:${ratio.toFixed(4)}`;
+  let contextCache = hardSyncWaveCache.get(context);
+  if (!contextCache) { contextCache = new Map(); hardSyncWaveCache.set(context, contextCache); }
+  const cached = contextCache.get(key);
+  if (cached) return cached;
   const sampleCount = 2048;
   const harmonics = 128;
   const samples = new Float64Array(sampleCount);
@@ -101,7 +108,9 @@ function createHardSyncWave(context: BaseAudioContext, waveform: OscillatorWavef
     real[harmonic] = (2 * cosine) / sampleCount;
     imag[harmonic] = (2 * sine) / sampleCount;
   }
-  return context.createPeriodicWave(real, imag, { disableNormalization: false });
+  const periodicWave = context.createPeriodicWave(real, imag, { disableNormalization: false });
+  contextCache.set(key, periodicWave);
+  return periodicWave;
 }
 
 const MAX_POLYPHONY = 8;
