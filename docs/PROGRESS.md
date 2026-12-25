@@ -20,7 +20,7 @@
 **Status:** Implemented; audible verification pending.
 - [x] Explicit user-gesture AudioContext startup and resume.
 - [x] Master GainNode, volume and mute.
-- [x] 440 Hz test tone and engine status/error feedback.
+- [x] Patch-aware A4 audition through the active voice and engine status/error feedback.
 - [x] Power Off closes the AudioContext.
 - [ ] Verify audible test tone and engine restart in a real browser.
 
@@ -50,7 +50,7 @@ GitHub file updates were committed and fetched back. A successful GitHub Actions
 
 ### Block 2.4 — Note and keyboard hardening
 **Status:** Implemented and committed; build and real-device input verification pending.
-- [x] Expand the on-screen keyboard to 36 chromatic notes across three octaves.
+- [x] Expand the on-screen keyboard to 60 chromatic notes across five octaves.
 - [x] Add octave shift controls with a bounded ±2-octave range.
 - [x] Make the keyboard horizontally scrollable on narrow screens.
 - [x] Track active note IDs independently so overlapping inputs do not clear each other's visual state.
@@ -167,3 +167,56 @@ GitHub file updates were committed and fetched back. A successful GitHub Actions
 - [x] Smooth live detune and width changes; voice-count changes apply to subsequently triggered notes.
 - [ ] Verify pitch symmetry, stereo image, gain consistency and CPU use in a real browser.
 - [ ] Run type-check and production build.
+
+
+## Stage 3 — Instrument workflow and performance
+
+### Block 3.1 — Filter-envelope correctness
+**Status:** Implemented; CI build passed; browser audio verification pending.
+- [x] Move filter ADSR movement to the filter detune parameter so the envelope is linear in cents/semitones.
+- [x] Keep live cutoff changes on the base frequency parameter, separate from envelope automation.
+- [x] Track release from the current semitone-domain envelope estimate.
+- [x] Lower the Init cutoff to 4 kHz to leave headroom for its +24-semitone sweep.
+- [x] Randomize each voice's starting offset in the shared noise buffer.
+- [ ] Audibly verify knob movement during attack/decay and release-tail continuity.
+
+### Block 3.2 — DSP math and velocity
+**Status:** Implemented; unit tests and CI build passed.
+- [x] Centralize unison layer pitch/stereo placement calculations.
+- [x] Centralize oscillator gain compensation and source-mix recomputation.
+- [x] Add per-note velocity scaling to the amp envelope and release estimate.
+- [x] Pass pointer pressure through as touch/pen velocity and MIDI note-on velocity through the engine.
+- [x] Add unit tests for unison spread, filter ADSR math and velocity scaling.
+
+### Block 3.3 — Patch workflow
+**Status:** Implemented; CI verification pending on latest changes.
+- [x] Automatically persist the current patch in browser local storage.
+- [x] Save and load multiple named user patches locally.
+- [x] Export and import versioned JSON patch files with schema validation.
+- [x] Confirm before replacing edited settings with a factory preset.
+- [x] Add undo for the last factory-preset replacement.
+
+### Block 3.4 — Performance and hardware input
+**Status:** Implemented; CI verification pending on latest changes; real-device testing pending.
+- [x] Add configurable portamento with legato-only behavior.
+- [x] Add global per-voice pan independent of unison.
+- [x] Expand the on-screen keyboard to five octaves.
+- [x] Add Web MIDI note input with velocity and note-off handling.
+- [ ] Test controller hot-plug, channel handling and device compatibility in supported browsers.
+
+### Block 3.5 — Modulation and effects
+**Status:** Implemented foundation; CI verification pending on latest changes; audio audition pending.
+- [x] Add a sine LFO with rate/depth controls routed to per-voice filter detune.
+- [x] Add master-bus soft-clip distortion with 4× oversampling.
+- [x] Add feedback delay and generated-impulse convolution reverb.
+- [ ] Add more LFO shapes and destinations, plus a user-assignable modulation matrix.
+- [ ] Audibly verify effect gain staging, feedback stability, CPU use and modulation depth.
+
+### Block 3.6 — Verification and release housekeeping
+**Status:** In progress.
+- [x] Add Vitest and DSP math unit tests.
+- [x] Run unit tests in GitHub Actions before the production build.
+- [ ] Add linting and formatting tooling.
+- [ ] Add a LICENSE after the project owner selects the intended license.
+- [ ] Complete real-browser/device audio audition and stress testing.
+- [ ] Add WAV export and advanced MIDI CC/pitch-bend mapping.
