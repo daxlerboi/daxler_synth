@@ -18,6 +18,17 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install
+      - name: Inspect dependency advisories
+        run: |
+          npm audit --json > /tmp/npm-audit.json || true
+          node <<'NODE'
+          const report = require('/tmp/npm-audit.json');
+          for (const [name, item] of Object.entries(report.vulnerabilities || {})) {
+            const advisories = (item.via || []).map((entry) => typeof entry === 'string' ? entry : `${entry.title} (${entry.range})`).join('; ');
+            console.log(`${name}: severity=${item.severity}; direct=${item.isDirect}; range=${item.range}; fix=${JSON.stringify(item.fixAvailable)}; advisories=${advisories}`);
+          }
+          console.log(`Totals: ${JSON.stringify(report.metadata?.vulnerabilities || {})}`);
+          NODE
       - name: Lint
         run: npm run lint
       - name: Run unit tests
