@@ -40,6 +40,7 @@ interface ActiveVoice {
   subLevelGain: GainNode;
   noiseLevelGain: GainNode;
   filter: BiquadFilterNode;
+  voicePanner: StereoPannerNode;
   midiNote: number;
   startedAt: number;
   envelope: AmpEnvelope;
@@ -69,6 +70,7 @@ export class AudioEngine {
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private masterVolume = 0.75;
+  private pan = 0;
   private muted = false;
   private voices = new Map<string, ActiveVoice>();
   private waveform: OscillatorWaveform = "sawtooth";
@@ -230,6 +232,15 @@ export class AudioEngine {
     }
   }
 
+  setPan(value: number): void {
+    if (!Number.isFinite(value)) return;
+    this.pan = this.clamp(value, -1, 1);
+    const now = this.context?.currentTime ?? 0;
+    for (const voice of this.voices.values()) {
+      if (!voice.stopping) voice.voicePanner.pan.setTargetAtTime(this.pan, now, 0.012);
+    }
+  }
+
   setPitchBend(semitones: number): void {
     if (!Number.isFinite(semitones)) return;
     this.pitchBendSemitones = this.clamp(semitones, -2, 2);
@@ -339,6 +350,7 @@ export class AudioEngine {
     const subLevelGain = this.context.createGain();
     const noiseLevelGain = this.context.createGain();
     const filter = this.context.createBiquadFilter();
+    const voicePanner = this.context.createStereoPanner();
     const now = this.context.currentTime;
     const envelope = { ...this.envelope };
     const filterEnvelope = { ...this.filterSettings.envelope };
@@ -373,6 +385,7 @@ export class AudioEngine {
     filter.detune.linearRampToValueAtTime(peakDetune, filterAttackEnd);
     filter.detune.linearRampToValueAtTime(sustainDetune, filterDecayEnd);
     filter.Q.setValueAtTime(0.0001 + Math.pow(this.filterSettings.resonance / 100, 2) * 18, now);
+    voicePanner.pan.setValueAtTime(this.pan, now);
 
     oscillator.connect(levelGain);
     levelGain.connect(oscillatorPanner);
@@ -402,7 +415,8 @@ export class AudioEngine {
     noiseLevelGain.connect(sourceMixGain);
     sourceMixGain.connect(envelopeGain);
     envelopeGain.connect(filter);
-    filter.connect(this.masterGain);
+    filter.connect(voicePanner);
+    voicePanner.connect(this.masterGain);
 
     const voice: ActiveVoice = {
       oscillator,
@@ -418,6 +432,7 @@ export class AudioEngine {
       subLevelGain,
       noiseLevelGain,
       filter,
+      voicePanner,
       midiNote,
       startedAt: now,
       envelope,
@@ -561,6 +576,7 @@ export class AudioEngine {
     voice.subLevelGain.disconnect();
     voice.noiseLevelGain.disconnect();
     voice.filter.disconnect();
+    voice.voicePanner.disconnect();
     if (this.voices.get(id) === voice) this.voices.delete(id);
   }
 
