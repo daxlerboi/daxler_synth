@@ -90,6 +90,7 @@ export default function App() {
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
   const [savedPatchNames, setSavedPatchNames] = useState<string[]>([]);
+  const [canUndoPreset, setCanUndoPreset] = useState(false);
   const [midiEnabled, setMidiEnabled] = useState(false);
   const [midiMessage, setMidiMessage] = useState("MIDI NOT CONNECTED");
   const midiAccessRef = useRef<MidiAccessLike | null>(null);
@@ -142,6 +143,18 @@ export default function App() {
   const getEngine = () => {
     if (!engineRef.current) engineRef.current = new AudioEngine();
     return engineRef.current;
+  };
+
+  const handleUndoPreset = () => {
+    try {
+      const previous = window.localStorage.getItem("daxler-synth-preset-undo-v1");
+      if (!previous) return;
+      window.localStorage.setItem("daxler-synth-current-patch-v1", previous);
+      window.localStorage.removeItem("daxler-synth-preset-undo-v1");
+      window.location.reload();
+    } catch {
+      setAudioError("Could not restore the previous patch.");
+    }
   };
 
   const handleSavePatch = () => {
@@ -449,6 +462,12 @@ export default function App() {
 
   const applyPreset = (id: string) => {
     if (preset === "custom" && !window.confirm("Replace your current edits with this factory preset?")) return;
+    try {
+      window.localStorage.setItem("daxler-synth-preset-undo-v1", JSON.stringify(settingsRef.current));
+      setCanUndoPreset(true);
+    } catch {
+      setAudioError("Could not create a preset undo snapshot.");
+    }
     const patches = {
       init: { waveform: "saw" as WaveformType, level: 75, oscillatorBEnabled: false, waveformB: "sine" as WaveformType, levelB: 50, tuneB: 0, fineTuneB: 0, subEnabled: false, subLevel: 35, noiseEnabled: false, noiseLevel: 20, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 18, unisonWidth: 65, attack: 12, decay: 180, sustain: 72, release: 160, cutoff: 4000, resonance: 18, filterMode: "lowpass" as FilterMode, filterAttack: 5, filterDecay: 350, filterSustain: 0, filterRelease: 180, filterAmount: 24, oscillatorEnabled: true },
       donk: { waveform: "square" as WaveformType, level: 72, oscillatorBEnabled: true, waveformB: "sine" as WaveformType, levelB: 58, tuneB: 7, fineTuneB: 0, subEnabled: true, subLevel: 28, noiseEnabled: false, noiseLevel: 12, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 12, unisonWidth: 35, attack: 2, decay: 110, sustain: 48, release: 90, cutoff: 7200, resonance: 22, filterMode: "lowpass" as FilterMode, filterAttack: 2, filterDecay: 180, filterSustain: 12, filterRelease: 120, filterAmount: 18, oscillatorEnabled: true },
@@ -478,6 +497,10 @@ export default function App() {
     engine?.setAmpEnvelope({ attack: patch.attack / 1000, decay: patch.decay / 1000, sustain: patch.sustain / 100, release: patch.release / 1000 });
     engine?.setFilterSettings({ cutoff: patch.cutoff, resonance: patch.resonance, mode: patch.filterMode, envelope: { attack: patch.filterAttack / 1000, decay: patch.filterDecay / 1000, sustain: patch.filterSustain / 100, release: patch.filterRelease / 1000 }, envelopeAmount: patch.filterAmount });
   };
+
+  useEffect(() => {
+    setCanUndoPreset(Boolean(window.localStorage.getItem("daxler-synth-preset-undo-v1")));
+  }, []);
 
   useEffect(() => {
     try {
@@ -560,6 +583,7 @@ export default function App() {
           </div>
           <div className="preset-actions">
             <Select label="PRESET" value={preset} options={presetOptions} onChange={applyPreset} />
+            <button className="audio-power-button" type="button" onClick={handleUndoPreset} disabled={!canUndoPreset}>UNDO PRESET</button>
             <button className="audio-power-button" type="button" onClick={handleSavePatch}>SAVE PATCH</button>
             <Select label="SAVED PATCHES" value="" options={[{ label: "Load saved patch…", value: "" }, ...savedPatchNames.map((name) => ({ label: name, value: name }))]} onChange={handleLoadSavedPatch} />
             <button className="audio-power-button" type="button" onClick={handleExportPatch}>EXPORT PATCH</button>
