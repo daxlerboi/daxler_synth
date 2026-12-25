@@ -78,6 +78,11 @@ export default function App() {
   const [decay, setDecay] = useState(180);
   const [sustain, setSustain] = useState(72);
   const [release, setRelease] = useState(160);
+  const [pitchEnvAmount, setPitchEnvAmount] = useState(0);
+  const [pitchEnvAttack, setPitchEnvAttack] = useState(5);
+  const [pitchEnvDecay, setPitchEnvDecay] = useState(120);
+  const [pitchEnvSustain, setPitchEnvSustain] = useState(0);
+  const [pitchEnvRelease, setPitchEnvRelease] = useState(100);
   const [cutoff, setCutoff] = useState(4000);
   const [resonance, setResonance] = useState(18);
   const [filterMode, setFilterMode] = useState<FilterMode>("lowpass");
@@ -98,13 +103,14 @@ export default function App() {
   const midiAccessRef = useRef<MidiAccessLike | null>(null);
   const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, pitchEnvAmount, pitchEnvAttack, pitchEnvDecay, pitchEnvSustain, pitchEnvRelease, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
+  settingsRef.current = { waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, pitchEnvAmount, pitchEnvAttack, pitchEnvDecay, pitchEnvSustain, pitchEnvRelease, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
-  const applyPatchSettings = (next: typeof settingsRef.current, nextPreset = "custom") => {
+  const applyPatchSettings = (incoming: typeof settingsRef.current, nextPreset = "custom") => {
+    const next = { ...settingsRef.current, ...incoming };
     settingsRef.current = next;
     setPreset(nextPreset);
     setWaveform(next.waveform); setLevel(next.level); setTune(next.tune); setFineTune(next.fineTune);
@@ -117,6 +123,8 @@ export default function App() {
     setTuneB(next.tuneB); setFineTuneB(next.fineTuneB); setOscillatorBEnabled(next.oscillatorBEnabled);
     setSubEnabled(next.subEnabled); setSubLevel(next.subLevel); setNoiseEnabled(next.noiseEnabled); setNoiseLevel(next.noiseLevel);
     setAttack(next.attack); setDecay(next.decay); setSustain(next.sustain); setRelease(next.release);
+    setPitchEnvAmount(next.pitchEnvAmount); setPitchEnvAttack(next.pitchEnvAttack); setPitchEnvDecay(next.pitchEnvDecay);
+    setPitchEnvSustain(next.pitchEnvSustain); setPitchEnvRelease(next.pitchEnvRelease);
     setCutoff(next.cutoff); setResonance(next.resonance); setFilterMode(next.filterMode);
     setFilterAttack(next.filterAttack); setFilterDecay(next.filterDecay); setFilterSustain(next.filterSustain);
     setFilterRelease(next.filterRelease); setFilterAmount(next.filterAmount);
@@ -132,6 +140,7 @@ export default function App() {
     engine?.setReverbMix(next.reverbMix / 100); engine?.setLfoSettings({ rate: next.lfoRate, depth: next.lfoDepth });
     engine?.setUnisonSettings({ voices: next.unisonVoices, detuneCents: next.unisonDetune, width: next.unisonWidth });
     engine?.setAmpEnvelope({ attack: next.attack / 1000, decay: next.decay / 1000, sustain: next.sustain / 100, release: next.release / 1000 });
+    engine?.setPitchEnvelope({ amount: next.pitchEnvAmount, attack: next.pitchEnvAttack / 1000, decay: next.pitchEnvDecay / 1000, sustain: next.pitchEnvSustain / 100, release: next.pitchEnvRelease / 1000 });
     engine?.setFilterSettings({ cutoff: next.cutoff, resonance: next.resonance, mode: next.filterMode, envelope: { attack: next.filterAttack / 1000, decay: next.filterDecay / 1000, sustain: next.filterSustain / 100, release: next.filterRelease / 1000 }, envelopeAmount: next.filterAmount });
   };
 
@@ -139,11 +148,13 @@ export default function App() {
     if (!value || typeof value !== "object") return false;
     const candidate = value as Record<string, unknown>;
     const numericKeys = ["level", "levelB", "tune", "fineTune", "pitchBend", "pan", "distortion", "glideTime", "delayTime", "delayFeedback", "delayMix", "reverbMix", "lfoRate", "lfoDepth", "unisonVoices", "unisonDetune", "unisonWidth", "subLevel", "noiseLevel", "attack", "decay", "sustain", "release", "cutoff", "resonance", "filterAttack", "filterDecay", "filterSustain", "filterRelease", "filterAmount"];
+    const optionalPitchKeys = ["pitchEnvAmount", "pitchEnvAttack", "pitchEnvDecay", "pitchEnvSustain", "pitchEnvRelease"];
     const booleanKeys = ["enabled", "oscillatorBEnabled", "subEnabled", "noiseEnabled", "legatoOnly"];
     return ["sine", "saw", "square", "triangle"].includes(String(candidate.waveform))
       && ["sine", "saw", "square", "triangle"].includes(String(candidate.waveformB))
       && ["lowpass", "highpass", "bandpass"].includes(String(candidate.filterMode))
       && numericKeys.every((key) => typeof candidate[key] === "number" && Number.isFinite(candidate[key]))
+      && optionalPitchKeys.every((key) => candidate[key] === undefined || (typeof candidate[key] === "number" && Number.isFinite(candidate[key])))
       && booleanKeys.every((key) => typeof candidate[key] === "boolean");
   };
 
@@ -170,6 +181,7 @@ export default function App() {
       engine.setLfoSettings({ rate: current.lfoRate, depth: current.lfoDepth });
       engine.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
+      engine.setPitchEnvelope({ amount: current.pitchEnvAmount, attack: current.pitchEnvAttack / 1000, decay: current.pitchEnvDecay / 1000, sustain: current.pitchEnvSustain / 100, release: current.pitchEnvRelease / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
       engine.noteOn(id, midi, velocity);
       activeNoteIdsRef.current.set(id, midi);
@@ -407,6 +419,18 @@ export default function App() {
     engineRef.current?.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
   };
 
+  const syncPitchEnvelopeSettings = (next: { pitchEnvAmount?: number; pitchEnvAttack?: number; pitchEnvDecay?: number; pitchEnvSustain?: number; pitchEnvRelease?: number }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    setPreset("custom");
+    if (next.pitchEnvAmount !== undefined) setPitchEnvAmount(next.pitchEnvAmount);
+    if (next.pitchEnvAttack !== undefined) setPitchEnvAttack(next.pitchEnvAttack);
+    if (next.pitchEnvDecay !== undefined) setPitchEnvDecay(next.pitchEnvDecay);
+    if (next.pitchEnvSustain !== undefined) setPitchEnvSustain(next.pitchEnvSustain);
+    if (next.pitchEnvRelease !== undefined) setPitchEnvRelease(next.pitchEnvRelease);
+    engineRef.current?.setPitchEnvelope({ amount: current.pitchEnvAmount, attack: current.pitchEnvAttack / 1000, decay: current.pitchEnvDecay / 1000, sustain: current.pitchEnvSustain / 100, release: current.pitchEnvRelease / 1000 });
+  };
+
   const syncFilterSettings = (next: { cutoff?: number; resonance?: number; mode?: FilterMode; filterAttack?: number; filterDecay?: number; filterSustain?: number; filterRelease?: number; filterAmount?: number }) => {
     const current = { ...settingsRef.current, ...next };
     const mode = next.mode ?? current.filterMode;
@@ -582,6 +606,8 @@ export default function App() {
           setOscillatorBEnabled(current.oscillatorBEnabled); setSubEnabled(current.subEnabled); setSubLevel(current.subLevel);
           setNoiseEnabled(current.noiseEnabled); setNoiseLevel(current.noiseLevel);
           setAttack(current.attack); setDecay(current.decay); setSustain(current.sustain); setRelease(current.release);
+          setPitchEnvAmount(current.pitchEnvAmount); setPitchEnvAttack(current.pitchEnvAttack); setPitchEnvDecay(current.pitchEnvDecay);
+          setPitchEnvSustain(current.pitchEnvSustain); setPitchEnvRelease(current.pitchEnvRelease);
           setCutoff(current.cutoff); setResonance(current.resonance); setFilterMode(current.filterMode);
           setFilterAttack(current.filterAttack); setFilterDecay(current.filterDecay); setFilterSustain(current.filterSustain);
           setFilterRelease(current.filterRelease); setFilterAmount(current.filterAmount);
@@ -598,7 +624,7 @@ export default function App() {
     } catch {
       setAudioError("Could not save the current patch in this browser.");
     }
-  }, [waveform, level, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
+  }, [waveform, level, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, pitchEnvAmount, pitchEnvAttack, pitchEnvDecay, pitchEnvSustain, pitchEnvRelease, oscillatorEnabled]);
 
   return (
     <main className="app-shell">
@@ -769,6 +795,20 @@ export default function App() {
                 <Knob label="RELEASE" value={release} min={5} max={4000} step={5} unit=" ms" size={62} onChange={(value) => { setRelease(value); syncEnvelopeSettings({ release: value }); }} />
               </div>
               <p className="panel-note">ADSR shapes each note independently. Changes apply to notes triggered after the adjustment.</p>
+            </section>
+            <section className="envelope-panel pitch-envelope-panel" aria-label="Pitch envelope">
+              <div className="envelope-heading"><div><span className="panel-index">PITCH / ENV</span><h2>PITCH ENVELOPE · ADSR</h2></div><span className="module-status">{pitchEnvAmount === 0 ? "BYPASSED · ZERO AMOUNT" : "ACTIVE · NEXT NOTE"}</span></div>
+              <div className="filter-envelope-amount">
+                <Slider label="PITCH AMOUNT" value={pitchEnvAmount} min={-24} max={24} step={0.5} unit=" st" onChange={(value) => syncPitchEnvelopeSettings({ pitchEnvAmount: value })} />
+                <span className="panel-note">Positive values start sharp and fall; negative values start flat and rise. All oscillators follow the same pitch contour.</span>
+              </div>
+              <div className="envelope-controls pitch-envelope-controls">
+                <Knob label="ATTACK" value={pitchEnvAttack} min={0} max={1000} step={5} unit=" ms" size={62} onChange={(value) => syncPitchEnvelopeSettings({ pitchEnvAttack: value })} />
+                <Knob label="DECAY" value={pitchEnvDecay} min={0} max={2000} step={5} unit=" ms" size={62} onChange={(value) => syncPitchEnvelopeSettings({ pitchEnvDecay: value })} />
+                <Knob label="SUSTAIN" value={pitchEnvSustain} min={0} max={100} unit="%" size={62} onChange={(value) => syncPitchEnvelopeSettings({ pitchEnvSustain: value })} />
+                <Knob label="RELEASE" value={pitchEnvRelease} min={5} max={2000} step={5} unit=" ms" size={62} onChange={(value) => syncPitchEnvelopeSettings({ pitchEnvRelease: value })} />
+              </div>
+              <p className="panel-note">Pitch modulation is measured in semitones and applied per voice. Changes affect newly triggered notes; note-off returns the pitch modulation to zero.</p>
             </section>
             <section className="envelope-panel filter-envelope-panel" aria-label="Filter envelope">
               <div className="envelope-heading"><div><span className="panel-index">FILTER / ENV</span><h2>FILTER ENVELOPE · ADSR</h2></div><span className="module-status">LIVE · NEXT NOTE</span></div>
