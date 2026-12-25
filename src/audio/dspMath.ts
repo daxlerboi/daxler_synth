@@ -67,6 +67,7 @@ export function scaleLevelByVelocity(level: number, velocity: number): number {
 export function calculateUnisonPhase(basePhase: number, index: number, layerCount: number, spreadDegrees: number): number {
   if (layerCount <= 0) return ((basePhase % 1) + 1) % 1;
   const spread = Math.min(360, Math.max(0, Number.isFinite(spreadDegrees) ? spreadDegrees : 0)) / 360;
-  const phase = basePhase + ((index + 1) / layerCount) * spread;
+  // Keep every layer inside the spread arc; never land the final layer back on the master phase at 360°.
+  const phase = basePhase + ((index + 1) / (layerCount + 1)) * spread;
   return ((phase % 1) + 1) % 1;
 }
