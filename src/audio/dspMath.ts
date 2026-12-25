@@ -44,6 +44,22 @@ export function calculateFilterEnvelopeAmount(
   return amount * envelope.sustain;
 }
 
+export function calculateEnvelopeLevel(
+  envelope: Pick<FilterEnvelopeShape, "attack" | "decay" | "sustain">,
+  startedAt: number,
+  now: number,
+): number {
+  const elapsed = Math.max(0, now - startedAt);
+  const attack = Math.max(0.001, envelope.attack);
+  const decay = Math.max(0.001, envelope.decay);
+  if (elapsed < attack) return elapsed / attack;
+  if (elapsed < attack + decay) {
+    const progress = (elapsed - attack) / decay;
+    return 1 + (envelope.sustain - 1) * progress;
+  }
+  return envelope.sustain;
+}
+
 export function scaleLevelByVelocity(level: number, velocity: number): number {
   return level * Math.min(1, Math.max(0, velocity));
 }
