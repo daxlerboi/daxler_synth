@@ -1,4 +1,4 @@
-import { calculateFilterEnvelopeAmount, calculateUnisonLayerPitch, scaleLevelByVelocity } from "./dspMath";
+import { calculateEnvelopeLevel, calculateFilterEnvelopeAmount, calculateUnisonLayerPitch, scaleLevelByVelocity } from "./dspMath";
 export type AudioEngineStatus = "offline" | "starting" | "ready" | "error";
 export type OscillatorWaveform = OscillatorType;
 export type FilterMode = "lowpass" | "highpass" | "bandpass";
@@ -25,6 +25,14 @@ export interface AmpEnvelope {
   release: number;
 }
 
+export interface PitchEnvelope {
+  amount: number;
+  attack: number;
+  decay: number;
+  sustain: number;
+  release: number;
+}
+
 interface UnisonLayer { oscillator: OscillatorNode; gain: GainNode; panner: StereoPannerNode; }
 
 interface ActiveVoice {
@@ -45,6 +53,8 @@ interface ActiveVoice {
   midiNote: number;
   startedAt: number;
   envelope: AmpEnvelope;
+  pitchEnvelope: PitchEnvelope;
+  pitchEnvelopeStartedAt: number;
   filterEnvelope: FilterEnvelope;
   filterEnvelopeAmount: number;
   filterEnvelopeStartedAt: number;
@@ -63,6 +73,7 @@ const DEFAULT_ENVELOPE: AmpEnvelope = {
 };
 
 const DEFAULT_FILTER_ENVELOPE: FilterEnvelope = { attack: 0.005, decay: 0.35, sustain: 0, release: 0.18 };
+const DEFAULT_PITCH_ENVELOPE: PitchEnvelope = { amount: 0, attack: 0.005, decay: 0.12, sustain: 0, release: 0.1 };
 
 const MAX_POLYPHONY = 8;
 const VOICE_LEVEL_SCALE = 0.18;
@@ -112,6 +123,7 @@ export class AudioEngine {
   private noiseEnabled = false;
   private noiseBuffer: AudioBuffer | null = null;
   private envelope: AmpEnvelope = { ...DEFAULT_ENVELOPE };
+  private pitchEnvelope: PitchEnvelope = { ...DEFAULT_PITCH_ENVELOPE };
   private filterSettings: FilterSettings = { cutoff: 4000, resonance: 18, mode: "lowpass", envelope: { ...DEFAULT_FILTER_ENVELOPE }, envelopeAmount: 24 };
 
   get status(): AudioContextState | "offline" {
@@ -404,6 +416,17 @@ export class AudioEngine {
     }
   }
 
+  setPitchEnvelope(settings: Partial<PitchEnvelope>): void {
+    const next = { ...this.pitchEnvelope, ...settings };
+    this.pitchEnvelope = {
+      amount: this.clamp(next.amount, -24, 24),
+      attack: this.clamp(next.attack, 0, 5),
+      decay: this.clamp(next.decay, 0, 5),
+      sustain: this.clamp(next.sustain, 0, 1),
+      release: this.clamp(next.release, 0.005, 8),
+    };
+  }
+
   setAmpEnvelope(settings: Partial<AmpEnvelope>): void {
     const next = { ...this.envelope, ...settings };
     this.envelope = {
@@ -453,6 +476,7 @@ export class AudioEngine {
     const voicePanner = this.context.createStereoPanner();
     const now = this.context.currentTime;
     const envelope = { ...this.envelope };
+    const pitchEnvelope = { ...this.pitchEnvelope };
     const filterEnvelope = { ...this.filterSettings.envelope };
     const filterEnvelopeAmount = this.filterSettings.envelopeAmount;
     const filterAttackEnd = now + Math.max(0.001, filterEnvelope.attack);
@@ -464,6 +488,10 @@ export class AudioEngine {
     const decayEnd = attackEnd + Math.max(0.001, envelope.decay);
     const noteVelocity = this.clamp(velocity, 0.01, 1);
     const peak = noteVelocity;
+    const pitchAttackEnd = now + Math.max(0.001, pitchEnvelope.attack);
+    const pitchDecayEnd = pitchAttackEnd + Math.max(0.001, pitchEnvelope.decay);
+    const pitchPeakCents = pitchEnvelope.amount * 100;
+    const pitchSustainCents = pitchPeakCents * pitchEnvelope.sustain;
 
     oscillator.type = this.waveform;
     this.scheduleNoteFrequency(oscillator.frequency, previousMidi, midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones, now);
@@ -471,6 +499,12 @@ export class AudioEngine {
     this.scheduleNoteFrequency(oscillatorB.frequency, previousMidi, midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones, now);
     subOscillator.type = "sine";
     this.scheduleNoteFrequency(subOscillator.frequency, previousMidi, midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones, now);
+    const pitchOscillators = [oscillator, oscillatorB, subOscillator];
+    pitchOscillators.forEach((source) => {
+      source.detune.setValueAtTime(0, now);
+      source.detune.linearRampToValueAtTime(pitchPeakCents, pitchAttackEnd);
+      source.detune.linearRampToValueAtTime(pitchSustainCents, pitchDecayEnd);
+    });
     envelopeGain.gain.setValueAtTime(0.0001, now);
     envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
     envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, scaleLevelByVelocity(envelope.sustain, noteVelocity)), decayEnd);
@@ -500,6 +534,9 @@ export class AudioEngine {
       const layerPitch = this.getUnisonLayerPitch(index, this.unisonVoices - 1);
       layerOscillator.type = this.waveform;
       this.scheduleNoteFrequency(layerOscillator.frequency, previousMidi, midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + layerPitch.semitones, now);
+      layerOscillator.detune.setValueAtTime(0, now);
+      layerOscillator.detune.linearRampToValueAtTime(pitchPeakCents, pitchAttackEnd);
+      layerOscillator.detune.linearRampToValueAtTime(pitchSustainCents, pitchDecayEnd);
       layerGain.gain.setValueAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * unisonCompensation : 0, now);
       layerPanner.pan.setValueAtTime(layerPitch.pan, now);
       layerOscillator.connect(layerGain);
@@ -537,6 +574,8 @@ export class AudioEngine {
       midiNote,
       startedAt: now,
       envelope,
+      pitchEnvelope,
+      pitchEnvelopeStartedAt: now,
       filterEnvelope,
       filterEnvelopeAmount,
       filterEnvelopeStartedAt: now,
@@ -577,6 +616,16 @@ export class AudioEngine {
       currentLevel = voice.envelope.sustain;
     }
 
+    const pitchLevelNow = calculateEnvelopeLevel(voice.pitchEnvelope, voice.pitchEnvelopeStartedAt, now);
+    const pitchDetuneNow = voice.pitchEnvelope.amount * pitchLevelNow * 100;
+    const pitchReleaseEnd = now + voice.pitchEnvelope.release;
+    const pitchOscillators = [voice.oscillator, voice.oscillatorB, voice.subOscillator, ...voice.unisonLayers.map((layer) => layer.oscillator)];
+    pitchOscillators.forEach((source) => {
+      source.detune.cancelScheduledValues(now);
+      source.detune.setValueAtTime(pitchDetuneNow, now);
+      source.detune.linearRampToValueAtTime(0, pitchReleaseEnd);
+    });
+
     const filterAmountNow = this.currentFilterEnvelopeAmount(voice, now);
     voice.filterReleaseStartedAt = now;
     voice.filterReleaseStartAmount = filterAmountNow;
@@ -587,7 +636,7 @@ export class AudioEngine {
     voice.envelopeGain.gain.cancelScheduledValues(now);
     voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, scaleLevelByVelocity(currentLevel, voice.velocity)), now);
     voice.envelopeGain.gain.exponentialRampToValueAtTime(0.0001, now + release);
-    this.scheduleVoiceStop(id, voice, now + release + 0.02);
+    this.scheduleVoiceStop(id, voice, now + Math.max(release, voice.pitchEnvelope.release) + 0.02);
   }
 
   releaseAllNotes(): void {
