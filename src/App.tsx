@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { AudioEngine, type FilterMode } from "./audio/AudioEngine";
+import { isPatchSettings } from "./audio/patchValidation";
 import { Knob } from "./components/controls/Knob";
 import { Select } from "./components/controls/Select";
 import { Slider } from "./components/controls/Slider";
@@ -157,23 +158,8 @@ export default function App() {
     engine?.setFilterSettings({ cutoff: next.cutoff, resonance: next.resonance, mode: next.filterMode, envelope: { attack: next.filterAttack / 1000, decay: next.filterDecay / 1000, sustain: next.filterSustain / 100, release: next.filterRelease / 1000 }, envelopeAmount: next.filterAmount });
   };
 
-  const isPatchSettings = (value: unknown): value is typeof settingsRef.current => {
-    if (!value || typeof value !== "object") return false;
-    const candidate = value as Record<string, unknown>;
-    const numericKeys = ["level", "levelB", "tune", "fineTune", "pitchBend", "pan", "distortion", "glideTime", "delayTime", "delayFeedback", "delayMix", "reverbMix", "lfoRate", "lfoDepth", "unisonVoices", "unisonDetune", "unisonWidth", "subLevel", "noiseLevel", "attack", "decay", "sustain", "release", "cutoff", "resonance", "filterAttack", "filterDecay", "filterSustain", "filterRelease", "filterAmount"];
-    const optionalPitchKeys = ["pitchEnvAmount", "pitchEnvAttack", "pitchEnvDecay", "pitchEnvSustain", "pitchEnvRelease"];
-    const booleanKeys = ["enabled", "oscillatorBEnabled", "subEnabled", "noiseEnabled", "legatoOnly"];
-    return ["sine", "saw", "square", "triangle"].includes(String(candidate.waveform))
-      && ["sine", "saw", "square", "triangle"].includes(String(candidate.waveformB))
-      && ["lowpass", "highpass", "bandpass"].includes(String(candidate.filterMode))
-      && numericKeys.every((key) => typeof candidate[key] === "number" && Number.isFinite(candidate[key]))
-      && optionalPitchKeys.every((key) => candidate[key] === undefined || (typeof candidate[key] === "number" && Number.isFinite(candidate[key])))
-      && (candidate.hardSyncEnabled === undefined || typeof candidate.hardSyncEnabled === "boolean")
-      && (candidate.hardSyncRatio === undefined || (typeof candidate.hardSyncRatio === "number" && Number.isFinite(candidate.hardSyncRatio)))
-      && (candidate.phaseMode === undefined || candidate.phaseMode === "reset" || candidate.phaseMode === "random")
-      && (candidate.unisonPhaseSpread === undefined || (typeof candidate.unisonPhaseSpread === "number" && Number.isFinite(candidate.unisonPhaseSpread)))
-      && booleanKeys.every((key) => typeof candidate[key] === "boolean");
-  };
+  const isValidPatch = (value: unknown): value is typeof settingsRef.current =>
+    isPatchSettings<typeof settingsRef.current>(value);
 
   const startNote = (id: string, midi: number, velocity = 0.85) => {
     try {
@@ -227,7 +213,7 @@ export default function App() {
       const previous = window.localStorage.getItem("daxler-synth-preset-undo-v1");
       if (!previous) return;
       const parsed: unknown = JSON.parse(previous);
-      if (!isPatchSettings(parsed)) throw new Error("The undo snapshot is invalid.");
+      if (!isValidPatch(parsed)) throw new Error("The undo snapshot is invalid.");
       applyPatchSettings(parsed);
       window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(parsed));
       window.localStorage.removeItem("daxler-synth-preset-undo-v1");
@@ -257,7 +243,7 @@ export default function App() {
     try {
       const stored = JSON.parse(window.localStorage.getItem("daxler-synth-user-patches-v1") || "{}") as Record<string, unknown>;
       const settings = stored[name];
-      if (!isPatchSettings(settings)) throw new Error("Saved patch is invalid or no longer compatible.");
+      if (!isValidPatch(settings)) throw new Error("Saved patch is invalid or no longer compatible.");
       applyPatchSettings(settings);
       window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(settings));
       setAudioError("");
@@ -285,7 +271,7 @@ export default function App() {
       try {
         const payload = JSON.parse(String(reader.result)) as { format?: string; version?: number; settings?: Record<string, unknown> };
         const settings = payload.settings;
-        if (payload.format !== "daxler-synth-patch" || payload.version !== 1 || !isPatchSettings(settings)) {
+        if (payload.format !== "daxler-synth-patch" || payload.version !== 1 || !isValidPatch(settings)) {
           throw new Error("This file is not a valid DAXLER SYNTH patch.");
         }
         applyPatchSettings(settings);
