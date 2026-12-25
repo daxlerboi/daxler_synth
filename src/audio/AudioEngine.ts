@@ -93,7 +93,7 @@ export class AudioEngine {
   private noiseEnabled = false;
   private noiseBuffer: AudioBuffer | null = null;
   private envelope: AmpEnvelope = { ...DEFAULT_ENVELOPE };
-  private filterSettings: FilterSettings = { cutoff: 12000, resonance: 18, mode: "lowpass", envelope: { ...DEFAULT_FILTER_ENVELOPE }, envelopeAmount: 24 };
+  private filterSettings: FilterSettings = { cutoff: 4000, resonance: 18, mode: "lowpass", envelope: { ...DEFAULT_FILTER_ENVELOPE }, envelopeAmount: 24 };
 
   get status(): AudioContextState | "offline" {
     return this.context?.state ?? "offline";
