@@ -675,6 +675,7 @@ export class AudioEngine {
     voice.levelGainB.disconnect();
     voice.subLevelGain.disconnect();
     voice.noiseLevelGain.disconnect();
+    this.lfoGain?.disconnect(voice.filter.detune);
     voice.filter.disconnect();
     voice.voicePanner.disconnect();
     if (this.voices.get(id) === voice) this.voices.delete(id);
