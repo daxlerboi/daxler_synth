@@ -104,6 +104,49 @@ export default function App() {
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
   settingsRef.current = { waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
+  const applyPatchSettings = (next: typeof settingsRef.current, nextPreset = "custom") => {
+    settingsRef.current = next;
+    setPreset(nextPreset);
+    setWaveform(next.waveform); setLevel(next.level); setTune(next.tune); setFineTune(next.fineTune);
+    setPitchBend(next.pitchBend); setPan(next.pan); setDistortion(next.distortion);
+    setGlideTime(next.glideTime); setLegatoOnly(next.legatoOnly);
+    setDelayTime(next.delayTime); setDelayFeedback(next.delayFeedback); setDelayMix(next.delayMix);
+    setReverbMix(next.reverbMix); setLfoRate(next.lfoRate); setLfoDepth(next.lfoDepth);
+    setUnisonVoices(next.unisonVoices); setUnisonDetune(next.unisonDetune); setUnisonWidth(next.unisonWidth);
+    setOscillatorEnabled(next.enabled); setWaveformB(next.waveformB); setLevelB(next.levelB);
+    setTuneB(next.tuneB); setFineTuneB(next.fineTuneB); setOscillatorBEnabled(next.oscillatorBEnabled);
+    setSubEnabled(next.subEnabled); setSubLevel(next.subLevel); setNoiseEnabled(next.noiseEnabled); setNoiseLevel(next.noiseLevel);
+    setAttack(next.attack); setDecay(next.decay); setSustain(next.sustain); setRelease(next.release);
+    setCutoff(next.cutoff); setResonance(next.resonance); setFilterMode(next.filterMode);
+    setFilterAttack(next.filterAttack); setFilterDecay(next.filterDecay); setFilterSustain(next.filterSustain);
+    setFilterRelease(next.filterRelease); setFilterAmount(next.filterAmount);
+
+    const engine = engineRef.current;
+    engine?.setOscillatorSettings({ waveform: next.waveform === "saw" ? "sawtooth" : next.waveform, level: next.level / 100, tuneSemitones: next.tune, fineTuneCents: next.fineTune, enabled: next.enabled });
+    engine?.setOscillatorBSettings({ waveform: next.waveformB === "saw" ? "sawtooth" : next.waveformB, level: next.levelB / 100, tuneSemitones: next.tuneB, fineTuneCents: next.fineTuneB, enabled: next.oscillatorBEnabled });
+    engine?.setSubOscillatorSettings({ level: next.subLevel / 100, enabled: next.subEnabled });
+    engine?.setNoiseSettings({ level: next.noiseLevel / 100, enabled: next.noiseEnabled });
+    engine?.setPitchBend(next.pitchBend); engine?.setPan(next.pan); engine?.setDistortion(next.distortion);
+    engine?.setGlideSettings({ time: next.glideTime / 1000, legatoOnly: next.legatoOnly });
+    engine?.setDelaySettings({ time: next.delayTime / 1000, feedback: next.delayFeedback / 100, mix: next.delayMix / 100 });
+    engine?.setReverbMix(next.reverbMix / 100); engine?.setLfoSettings({ rate: next.lfoRate, depth: next.lfoDepth });
+    engine?.setUnisonSettings({ voices: next.unisonVoices, detuneCents: next.unisonDetune, width: next.unisonWidth });
+    engine?.setAmpEnvelope({ attack: next.attack / 1000, decay: next.decay / 1000, sustain: next.sustain / 100, release: next.release / 1000 });
+    engine?.setFilterSettings({ cutoff: next.cutoff, resonance: next.resonance, mode: next.filterMode, envelope: { attack: next.filterAttack / 1000, decay: next.filterDecay / 1000, sustain: next.filterSustain / 100, release: next.filterRelease / 1000 }, envelopeAmount: next.filterAmount });
+  };
+
+  const isPatchSettings = (value: unknown): value is typeof settingsRef.current => {
+    if (!value || typeof value !== "object") return false;
+    const candidate = value as Record<string, unknown>;
+    const numericKeys = ["level", "levelB", "tune", "fineTune", "pitchBend", "pan", "distortion", "glideTime", "delayTime", "delayFeedback", "delayMix", "reverbMix", "lfoRate", "lfoDepth", "unisonVoices", "unisonDetune", "unisonWidth", "subLevel", "noiseLevel", "attack", "decay", "sustain", "release", "cutoff", "resonance", "filterAttack", "filterDecay", "filterSustain", "filterRelease", "filterAmount"];
+    const booleanKeys = ["enabled", "oscillatorBEnabled", "subEnabled", "noiseEnabled", "legatoOnly"];
+    return ["sine", "saw", "square", "triangle"].includes(String(candidate.waveform))
+      && ["sine", "saw", "square", "triangle"].includes(String(candidate.waveformB))
+      && ["lowpass", "highpass", "bandpass"].includes(String(candidate.filterMode))
+      && numericKeys.every((key) => typeof candidate[key] === "number" && Number.isFinite(candidate[key]))
+      && booleanKeys.every((key) => typeof candidate[key] === "boolean");
+  };
+
   const startNote = (id: string, midi: number, velocity = 0.85) => {
     try {
       const engine = engineRef.current;
@@ -152,9 +195,12 @@ export default function App() {
     try {
       const previous = window.localStorage.getItem("daxler-synth-preset-undo-v1");
       if (!previous) return;
-      window.localStorage.setItem("daxler-synth-current-patch-v1", previous);
+      const parsed: unknown = JSON.parse(previous);
+      if (!isPatchSettings(parsed)) throw new Error("The undo snapshot is invalid.");
+      applyPatchSettings(parsed);
+      window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(parsed));
       window.localStorage.removeItem("daxler-synth-preset-undo-v1");
-      window.location.reload();
+      setCanUndoPreset(false);
     } catch {
       setAudioError("Could not restore the previous patch.");
     }
@@ -180,9 +226,10 @@ export default function App() {
     try {
       const stored = JSON.parse(window.localStorage.getItem("daxler-synth-user-patches-v1") || "{}") as Record<string, unknown>;
       const settings = stored[name];
-      if (!settings || typeof settings !== "object") throw new Error("Saved patch not found.");
+      if (!isPatchSettings(settings)) throw new Error("Saved patch is invalid or no longer compatible.");
+      applyPatchSettings(settings);
       window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(settings));
-      window.location.reload();
+      setAudioError("");
     } catch (error) {
       setAudioError(error instanceof Error ? error.message : "Could not load the saved patch.");
     }
@@ -207,19 +254,12 @@ export default function App() {
       try {
         const payload = JSON.parse(String(reader.result)) as { format?: string; version?: number; settings?: Record<string, unknown> };
         const settings = payload.settings;
-        const numericKeys = ["level", "levelB", "tune", "fineTune", "pitchBend", "pan", "distortion", "glideTime", "delayTime", "delayFeedback", "delayMix", "reverbMix", "lfoRate", "lfoDepth", "unisonVoices", "unisonDetune", "unisonWidth", "subLevel", "noiseLevel", "attack", "decay", "sustain", "release", "cutoff", "resonance", "filterAttack", "filterDecay", "filterSustain", "filterRelease", "filterAmount"];
-        const booleanKeys = ["enabled", "oscillatorBEnabled", "subEnabled", "noiseEnabled", "legatoOnly"];
-        const validWaveforms = ["sine", "saw", "square", "triangle"];
-        if (payload.format !== "daxler-synth-patch" || payload.version !== 1 || !settings
-          || !validWaveforms.includes(String(settings.waveform))
-          || !validWaveforms.includes(String(settings.waveformB))
-          || !["lowpass", "highpass", "bandpass"].includes(String(settings.filterMode))
-          || numericKeys.some((key) => typeof settings[key] !== "number" || !Number.isFinite(settings[key]))
-          || booleanKeys.some((key) => typeof settings[key] !== "boolean")) {
+        if (payload.format !== "daxler-synth-patch" || payload.version !== 1 || !isPatchSettings(settings)) {
           throw new Error("This file is not a valid DAXLER SYNTH patch.");
         }
+        applyPatchSettings(settings);
         window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(settings));
-        window.location.reload();
+        setAudioError("");
       } catch (error) {
         setAudioError(error instanceof Error ? error.message : "Could not import this patch.");
       }
@@ -503,35 +543,8 @@ export default function App() {
       "ukg-sub": { waveform: "sine" as WaveformType, level: 35, oscillatorBEnabled: true, waveformB: "square" as WaveformType, levelB: 24, tuneB: 12, fineTuneB: 0, subEnabled: true, subLevel: 62, noiseEnabled: false, noiseLevel: 8, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 10, unisonWidth: 45, attack: 4, decay: 190, sustain: 64, release: 140, cutoff: 4800, resonance: 12, filterMode: "lowpass" as FilterMode, filterAttack: 3, filterDecay: 240, filterSustain: 35, filterRelease: 160, filterAmount: 12, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0, lfoRate: 2, lfoDepth: 0 },
     };
     const patch = patches[id as keyof typeof patches] ?? patches.init;
-    setPreset(id in patches ? id : "init");
-    setWaveform(patch.waveform); setLevel(patch.level); setOscillatorBEnabled(patch.oscillatorBEnabled);
-    setWaveformB(patch.waveformB); setLevelB(patch.levelB); setTuneB(patch.tuneB); setFineTuneB(patch.fineTuneB);
-    setSubEnabled(patch.subEnabled); setSubLevel(patch.subLevel); setNoiseEnabled(patch.noiseEnabled); setNoiseLevel(patch.noiseLevel);
-    setTune(patch.tune); setFineTune(patch.fineTune); setPitchBend(patch.pitchBend);
-    setUnisonVoices(patch.unisonVoices); setUnisonDetune(patch.unisonDetune); setUnisonWidth(patch.unisonWidth);
-    setAttack(patch.attack); setDecay(patch.decay); setSustain(patch.sustain); setRelease(patch.release);
-    setCutoff(patch.cutoff); setResonance(patch.resonance); setFilterMode(patch.filterMode);
-    setFilterAttack(patch.filterAttack); setFilterDecay(patch.filterDecay); setFilterSustain(patch.filterSustain);
-    setFilterRelease(patch.filterRelease); setFilterAmount(patch.filterAmount); setOscillatorEnabled(patch.oscillatorEnabled);
-    setPan(patch.pan); setDistortion(patch.distortion); setGlideTime(patch.glideTime); setLegatoOnly(patch.legatoOnly);
-    setDelayTime(patch.delayTime); setDelayFeedback(patch.delayFeedback); setDelayMix(patch.delayMix); setReverbMix(patch.reverbMix);
-    setLfoRate(patch.lfoRate); setLfoDepth(patch.lfoDepth);
     const nextSettings = { ...settingsRef.current, ...patch, enabled: patch.oscillatorEnabled };
-    settingsRef.current = nextSettings;
-    const engine = engineRef.current;
-    engine?.setOscillatorSettings({ waveform: patch.waveform === "saw" ? "sawtooth" : patch.waveform, level: patch.level / 100, tuneSemitones: patch.tune, fineTuneCents: patch.fineTune, enabled: patch.oscillatorEnabled });
-    engine?.setOscillatorBSettings({ waveform: patch.waveformB === "saw" ? "sawtooth" : patch.waveformB, level: patch.levelB / 100, tuneSemitones: patch.tuneB, fineTuneCents: patch.fineTuneB, enabled: patch.oscillatorBEnabled });
-    engine?.setSubOscillatorSettings({ level: patch.subLevel / 100, enabled: patch.subEnabled });
-    engine?.setNoiseSettings({ level: patch.noiseLevel / 100, enabled: patch.noiseEnabled });
-    engine?.setPitchBend(patch.pitchBend);
-    engine?.setPan(patch.pan); engine?.setDistortion(patch.distortion);
-    engine?.setGlideSettings({ time: patch.glideTime / 1000, legatoOnly: patch.legatoOnly });
-    engine?.setDelaySettings({ time: patch.delayTime / 1000, feedback: patch.delayFeedback / 100, mix: patch.delayMix / 100 });
-    engine?.setReverbMix(patch.reverbMix / 100);
-    engine?.setLfoSettings({ rate: patch.lfoRate, depth: patch.lfoDepth });
-    engine?.setUnisonSettings({ voices: patch.unisonVoices, detuneCents: patch.unisonDetune, width: patch.unisonWidth });
-    engine?.setAmpEnvelope({ attack: patch.attack / 1000, decay: patch.decay / 1000, sustain: patch.sustain / 100, release: patch.release / 1000 });
-    engine?.setFilterSettings({ cutoff: patch.cutoff, resonance: patch.resonance, mode: patch.filterMode, envelope: { attack: patch.filterAttack / 1000, decay: patch.filterDecay / 1000, sustain: patch.filterSustain / 100, release: patch.filterRelease / 1000 }, envelopeAmount: patch.filterAmount });
+    applyPatchSettings(nextSettings, id in patches ? id : "init");
   };
 
   useEffect(() => {
