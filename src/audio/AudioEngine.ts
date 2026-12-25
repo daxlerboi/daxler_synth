@@ -579,11 +579,6 @@ export class AudioEngine {
     voice.sourceMixGain.gain.setTargetAtTime(this.sourceMixCompensation(), now, 0.018);
   }
 
-  private filterFrequency(base: number, semitones: number): number {
-    const maxFrequency = this.context ? Math.min(20000, this.context.sampleRate * 0.475) : 20000;
-    return this.clamp(base * Math.pow(2, semitones / 12), 20, maxFrequency);
-  }
-
   private currentFilterEnvelopeAmount(voice: ActiveVoice, now: number): number {
     const env = voice.filterEnvelope;
     if (voice.filterReleaseStartedAt !== null) {
