@@ -18,8 +18,9 @@ The first release is a web instrument, not a VST3/AU plugin. A native plugin wou
 3. Offer two independently configurable oscillators, a sub oscillator and noise.
 4. Shape voices with amplitude envelopes and filters.
 5. Grow into a wavetable synthesizer with modulation and effects.
-6. Save and restore complete presets locally.
-7. Support MIDI input and WAV export in later milestones.
+6. Save, load, import and export versioned local patches.
+7. Support MIDI note input, velocity, portamento and expressive performance controls.
+8. Grow toward a wavetable engine, modulation matrix and WAV export.
 
 ### Non-goals for the first MVP
 
@@ -88,7 +89,7 @@ The UI must not create or destroy audio nodes on every React render. UI actions 
 
 ### Current audio foundation
 
-The `AudioEngine` lives in `src/audio/AudioEngine.ts`, separate from React. It creates an AudioContext only after the user activates Power On, routes through a master GainNode and a conservative DynamicsCompressorNode safety stage, supports smoothed master gain and mute, and provides a short 440 Hz test tone. Oscillators A and B use native Web Audio oscillators with independent waveform, level and semitone tuning controls. B is disabled by default and can be layered into the same per-voice amplitude envelope and filter. Oscillator A supports 1/3/5/7-note unison stacks per logical note, with symmetric detuning up to 50 cents, per-layer stereo panning and 1/√N gain compensation; unison layers share their parent note's envelope/filter/voice allocation and are cleaned up together. Voice-count changes affect newly triggered notes, while detune and stereo width are smoothed on active layers. A dedicated sine sub oscillator tracks each note exactly one octave below Oscillator A, with independent level and enable controls; it is disabled by default and feeds the same envelope and filter. A mono white-noise buffer is generated lazily per AudioContext and reused by looping per-voice buffer sources, each with independent gain controlled by a shared noise level/enable setting; noise is disabled by default and enters the same amp envelope and filter. Both sources support polyphonic note-on/note-off, per-voice ADSR gain automation, live waveform/level/tuning changes, a strict eight-voice allocation ceiling that prefers stealing the oldest releasing voice and otherwise the oldest held voice, with a short fade on stolen voices and centralized idempotent node cleanup. Each voice sums A, B, sub and noise through a dedicated source-mix gain stage. An RMS-style compensation factor reduces the combined source gain when multiple layers are enabled, while avoiding automatic boost; the compensation is smoothed on active voices. The master output then passes through a DynamicsCompressorNode safety stage (−3 dB threshold, hard knee, 20:1 ratio, fast attack), which helps control peaks but is not a brickwall limiter. Each voice now routes through its own native BiquadFilterNode with low-pass, high-pass and band-pass modes; cutoff and resonance changes are smoothed across active voices. A dedicated per-voice filter ADSR modulates cutoff by a bipolar semitone amount, with each voice snapshotting its envelope settings at note-on and returning to base cutoff during release. React exposes a 36-note, three-octave touch/pointer keyboard with octave shifting, computer-keyboard input, oscillator controls, ADSR and live filter controls.
+The `AudioEngine` lives in `src/audio/AudioEngine.ts`, separate from React. It creates an AudioContext only after the user activates Power On. Each voice contains Oscillator A/B, unison layers, a sub oscillator, a per-voice noise source, velocity-sensitive amp ADSR, a BiquadFilterNode with detune-based filter ADSR, and a global voice panner. The filter envelope runs in cents on `filter.detune`, leaving `filter.frequency` for live cutoff changes; its release estimate uses the same semitone-domain model. Noise voices start at randomized buffer offsets. Oscillator A supports 1/3/5/7 unison layers with shared pitch/spread math and 1/√N gain compensation. A strict eight-voice allocator prefers stealing the oldest releasing voice, then the oldest held voice, with centralized cleanup. The master chain includes soft-clip waveshaping, parallel dry/delay/convolution-reverb paths and a safety DynamicsCompressorNode; it is not a brickwall limiter. A sine LFO modulates each active voice's filter detune. Performance controls include global pan, pitch bend, velocity, portamento and legato-only mode. The React UI provides a five-octave touch keyboard, computer-keyboard input and Web MIDI note input. Patch state is automatically persisted in local storage, with named save/load and versioned JSON import/export.
 
 ### Proposed audio signal flow
 
@@ -131,12 +132,9 @@ The exact voice/effects routing may evolve after the first working prototype. Av
 ### Deferred until later stages
 
 - Custom wavetable import/editor and frame morphing.
-- Unison and advanced oscillator modes.
-- Filter drive and advanced filter algorithms beyond native BiquadFilterNode modes.
-- Four LFOs and a modulation matrix.
-- Full effects rack.
-- MIDI device selection and controller mapping.
-- WAV recording/export.
+- Additional LFO shapes, destinations and a user-assignable modulation matrix.
+- Advanced filter algorithms beyond native BiquadFilterNode modes.
+- WAV recording/export and advanced MIDI CC/pitch-bend mapping.
 
 ## 6. Parameter and state principles
 
@@ -210,4 +208,4 @@ These decisions should be resolved only when the relevant stage begins:
 
 ## 12. Current status
 
-Stage 0 documentation and Stage 1 UI foundation are committed. Stage 2.1 adds the Web Audio lifecycle and master output; Stage 2.2 adds the first playable oscillator; Stage 2.3 adds per-voice ADSR and bounded polyphony; Stage 2.4 expands and hardens keyboard input; Stage 2.5 adds per-voice native filters with live smoothed parameters; Stage 2.6 adds filter ADSR; Stage 2.7 adds Oscillator B; Stage 2.8 adds a dedicated octave-down sine sub oscillator; Stage 2.9 adds a per-voice looped white-noise source; Stage 2.10 adds smoothed source-mix compensation and a master safety compressor; Stage 2.11 makes sources independently playable; Stage 2.12 hardens voice allocation and cleanup; Stage 2.13 adds independent coarse/fine oscillator tuning and global pitch bend; Stage 2.14 adds bounded Oscillator A unison, detune, stereo spread and gain compensation. Real-browser audible and stress verification remain pending.
+Stage 0 documentation and Stage 1 UI foundation are committed. The Stage 2 audio foundation now includes dual oscillators, sub/noise, voice management, amp/filter ADSR, unison and tuning. Stage 3 adds filter-envelope corrections, velocity, glide/legato, global pan, MIDI note input, patch persistence/import/export, preset undo, a filter LFO, distortion, delay, reverb and DSP unit tests. The current engine remains oscillator-based rather than wavetable-based. Real-browser audible and stress verification remain pending.
