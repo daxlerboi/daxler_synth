@@ -779,7 +779,7 @@ export default function App() {
           <div className="workspace-content tab-placeholder">
             <p className="eyebrow">MODULATION MATRIX</p>
             <h2>Give movement to your sound.</h2>
-            <p>LFOs, envelopes and modulation routing will live here. This section is a layout placeholder; no modulation is active yet.</p>
+            <p>A sine LFO now modulates filter detune. Additional shapes, destinations and a user-assignable modulation matrix are still planned.</p>
             <div className="placeholder-grid">
               <article className="fx-module"><span className="panel-index">MOD 01 · FILTER DETUNE</span><strong>LFO 1 · SINE</strong><Slider label="RATE" value={lfoRate} min={0.05} max={20} step={0.05} unit=" Hz" onChange={(value) => syncLfoSettings({ rate: value })} /><Slider label="DEPTH" value={lfoDepth} min={0} max={100} unit="%" onChange={(value) => syncLfoSettings({ depth: value })} /><span className="module-status">{lfoDepth > 0 ? "ACTIVE · FILTER MODULATION" : "READY · ZERO DEPTH"}</span></article>
               <article><span className="panel-index">MOD 02</span><strong>AMP ENVELOPE</strong><small>ATTACK · DECAY · SUSTAIN · RELEASE</small><span className="module-status">PLANNED</span></article>
@@ -792,7 +792,7 @@ export default function App() {
           <div className="workspace-content tab-placeholder">
             <p className="eyebrow">AUDIO PROCESSING</p>
             <h2>Build the weight. Add the space.</h2>
-            <p>Effects will be implemented after the core voice engine. These are planned slots, not active processors.</p>
+            <p>Master-bus saturation, delay and convolution reverb are active. Keep the master level conservative when stacking drive and feedback.</p>
             <div className="placeholder-grid">
               <article className="fx-module"><span className="panel-index">FX 01 · MASTER BUS</span><strong>DISTORTION / SOFT CLIP</strong><small>DRIVE · OVERSAMPLED 4×</small><Slider label="DRIVE" value={distortion} min={0} max={100} unit="%" onChange={syncDistortion} /><span className="module-status">{distortion > 0 ? "ACTIVE · MASTER SATURATION" : "BYPASSED"}</span></article>
               <article className="fx-module"><span className="panel-index">FX 02 · STEREO ECHO</span><strong>DELAY</strong><Slider label="TIME" value={delayTime} min={10} max={1500} step={10} unit=" ms" onChange={(value) => syncDelaySettings({ time: value })} /><Slider label="FEEDBACK" value={delayFeedback} min={0} max={85} unit="%" onChange={(value) => syncDelaySettings({ feedback: value })} /><Slider label="MIX" value={delayMix} min={0} max={100} unit="%" onChange={(value) => syncDelaySettings({ mix: value })} /><span className="module-status">{delayMix > 0 ? "ACTIVE · DELAY" : "BYPASSED"}</span></article>
