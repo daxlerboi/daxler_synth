@@ -267,6 +267,7 @@ export default function App() {
   const syncEnvelopeSettings = (next: { attack?: number; decay?: number; sustain?: number; release?: number }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
+    setPreset("custom");
     engineRef.current?.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
   };
 
@@ -275,36 +276,42 @@ export default function App() {
     const mode = next.mode ?? current.filterMode;
     current.filterMode = mode;
     settingsRef.current = current;
+    setPreset("custom");
     engineRef.current?.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
   };
 
   const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number; fineTune?: number; enabled?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
+    setPreset("custom");
     engineRef.current?.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune, fineTuneCents: current.fineTune, enabled: current.enabled });
   };
 
   const syncOscillatorBSettings = (next: { waveformB?: WaveformType; levelB?: number; tuneB?: number; fineTuneB?: number; oscillatorBEnabled?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
+    setPreset("custom");
     engineRef.current?.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, fineTuneCents: current.fineTuneB, enabled: current.oscillatorBEnabled });
   };
 
   const syncSubSettings = (next: { subLevel?: number; subEnabled?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
+    setPreset("custom");
     engineRef.current?.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
   };
 
   const syncNoiseSettings = (next: { noiseLevel?: number; noiseEnabled?: boolean }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
+    setPreset("custom");
     engineRef.current?.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
   };
 
   const syncUnisonSettings = (next: { unisonVoices?: number; unisonDetune?: number; unisonWidth?: number }) => {
     const current = { ...settingsRef.current, ...next };
     settingsRef.current = current;
+    setPreset("custom");
     engineRef.current?.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
   };
 
@@ -336,6 +343,7 @@ export default function App() {
   const selectedPreset = preset === "custom" ? "Custom Patch" : presetOptions.find((option) => option.value === preset)?.label ?? "Init — Basic";
 
   const applyPreset = (id: string) => {
+    if (preset === "custom" && !window.confirm("Replace your current edits with this factory preset?")) return;
     const patches = {
       init: { waveform: "saw" as WaveformType, level: 75, oscillatorBEnabled: false, waveformB: "sine" as WaveformType, levelB: 50, tuneB: 0, fineTuneB: 0, subEnabled: false, subLevel: 35, noiseEnabled: false, noiseLevel: 20, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 18, unisonWidth: 65, attack: 12, decay: 180, sustain: 72, release: 160, cutoff: 12000, resonance: 18, filterMode: "lowpass" as FilterMode, filterAttack: 5, filterDecay: 350, filterSustain: 0, filterRelease: 180, filterAmount: 24, oscillatorEnabled: true },
       donk: { waveform: "square" as WaveformType, level: 72, oscillatorBEnabled: true, waveformB: "sine" as WaveformType, levelB: 58, tuneB: 7, fineTuneB: 0, subEnabled: true, subLevel: 28, noiseEnabled: false, noiseLevel: 12, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 12, unisonWidth: 35, attack: 2, decay: 110, sustain: 48, release: 90, cutoff: 7200, resonance: 22, filterMode: "lowpass" as FilterMode, filterAttack: 2, filterDecay: 180, filterSustain: 12, filterRelease: 120, filterAmount: 18, oscillatorEnabled: true },
@@ -385,6 +393,7 @@ export default function App() {
           && ["sine", "saw", "square", "triangle"].includes(current.waveformB)
           && ["lowpass", "highpass", "bandpass"].includes(current.filterMode)) {
           settingsRef.current = current;
+    setPreset("custom");
           setPreset("custom");
           setWaveform(current.waveform); setLevel(current.level); setTune(current.tune); setFineTune(current.fineTune);
           setPitchBend(current.pitchBend); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
