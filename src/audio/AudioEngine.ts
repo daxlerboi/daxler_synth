@@ -74,6 +74,10 @@ export class AudioEngine {
   private delayFeedback: GainNode | null = null;
   private delayWetGain: GainNode | null = null;
   private reverbWetGain: GainNode | null = null;
+  private lfoOscillator: OscillatorNode | null = null;
+  private lfoGain: GainNode | null = null;
+  private lfoRate = 2;
+  private lfoDepth = 0;
   private distortionAmount = 0;
   private delayTime = 0.25;
   private delayFeedbackAmount = 0.25;
@@ -125,6 +129,13 @@ export class AudioEngine {
       const masterGain = context.createGain();
       const waveshaper = context.createWaveShaper();
       waveshaper.oversample = "4x";
+      const lfoOscillator = context.createOscillator();
+      const lfoGain = context.createGain();
+      lfoOscillator.type = "sine";
+      lfoOscillator.frequency.value = this.lfoRate;
+      lfoGain.gain.value = this.lfoDepth * 12;
+      lfoOscillator.connect(lfoGain);
+      lfoOscillator.start();
       const dryGain = context.createGain();
       const delayNode = context.createDelay(2);
       const delayFeedback = context.createGain();
@@ -173,12 +184,22 @@ export class AudioEngine {
       this.delayFeedback = delayFeedback;
       this.delayWetGain = delayWetGain;
       this.reverbWetGain = reverbWetGain;
+      this.lfoOscillator = lfoOscillator;
+      this.lfoGain = lfoGain;
       this.applyDistortionCurve();
     }
     if (this.context.state !== "running") await this.context.resume();
     if (this.context.state !== "running") {
       throw new Error("The browser did not allow the audio engine to start.");
     }
+  }
+
+  setLfoSettings(settings: { rate?: number; depth?: number }): void {
+    if (settings.rate !== undefined && Number.isFinite(settings.rate)) this.lfoRate = this.clamp(settings.rate, 0.05, 20);
+    if (settings.depth !== undefined && Number.isFinite(settings.depth)) this.lfoDepth = this.clamp(settings.depth, 0, 100);
+    const now = this.context?.currentTime ?? 0;
+    this.lfoOscillator?.frequency.setTargetAtTime(this.lfoRate, now, 0.02);
+    this.lfoGain?.gain.setTargetAtTime(this.lfoDepth * 12, now, 0.02);
   }
 
   setDelaySettings(settings: { time?: number; feedback?: number; mix?: number }): void {
@@ -454,6 +475,7 @@ export class AudioEngine {
     filter.detune.linearRampToValueAtTime(peakDetune, filterAttackEnd);
     filter.detune.linearRampToValueAtTime(sustainDetune, filterDecayEnd);
     filter.Q.setValueAtTime(0.0001 + Math.pow(this.filterSettings.resonance / 100, 2) * 18, now);
+    this.lfoGain?.connect(filter.detune);
     voicePanner.pan.setValueAtTime(this.pan, now);
 
     oscillator.connect(levelGain);
@@ -595,6 +617,8 @@ export class AudioEngine {
     this.delayFeedback = null;
     this.delayWetGain = null;
     this.reverbWetGain = null;
+    this.lfoOscillator = null;
+    this.lfoGain = null;
     if (context && context.state !== "closed") await context.close();
   }
 
