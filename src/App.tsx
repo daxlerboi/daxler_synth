@@ -224,6 +224,13 @@ export default function App() {
   const handleAudioPower = async () => {
     if (audioStatus === "ready") {
       try {
+        if (midiAccessRef.current) {
+          for (const input of midiAccessRef.current.inputs.values()) input.onmidimessage = null;
+          midiAccessRef.current.onstatechange = null;
+          midiAccessRef.current = null;
+          setMidiEnabled(false);
+          setMidiMessage("MIDI DISCONNECTED");
+        }
         await engineRef.current?.stop();
         pressedKeyboardRef.current.clear();
         activeNoteIdsRef.current.clear();
