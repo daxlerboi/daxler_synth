@@ -231,3 +231,35 @@
   .unison-controls { grid-template-columns: 1fr 1fr; gap: 18px 10px; }
   .unison-controls .slider-control { grid-column: 1 / -1; }
 }
+
+
+/* Core application shell and instrument layout */
+.app-shell { width: min(1180px, calc(100% - 48px)); margin: 0 auto; color: #eeeaf6; }
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--line, #302c39); }
+.brand { display: inline-flex; align-items: center; gap: 10px; color: #f1edf7; text-decoration: none; font: 11px "DM Mono", monospace; letter-spacing: .12em; }
+.brand b { color: var(--accent, #b99be9); font-weight: 600; }
+.brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #6f588d; border-radius: 7px; color: #d7c3ff; font: 14px "DM Mono", monospace; }
+.build-label { color: #777481; font: 8px "DM Mono", monospace; letter-spacing: .08em; }
+.eyebrow, .panel-index { margin: 0; color: #9a83bd; font: 8px "DM Mono", monospace; letter-spacing: .12em; }
+.instrument-panel { min-width: 0; padding: 18px; border: 1px solid #34303f; border-radius: 8px; background: rgba(24,22,32,.72); }
+.instrument-panel > .panel-heading, .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.instrument-panel h2, .panel-heading h2 { margin: 0; color: #eeeaf6; font-size: 11px; letter-spacing: .1em; }
+.instrument-panel .waveform-display { margin-bottom: 18px; }
+.selector-row { display: grid; grid-template-columns: minmax(120px,.7fr) minmax(0,1.3fr); align-items: end; gap: 18px; }
+.knob-row { display: flex; justify-content: space-between; align-items: start; gap: 12px; }
+.filter-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 18px; }
+.panel-note { color: #898594; font-size: 10px; line-height: 1.65; }
+.module-status { color: #9b8bab; font: 8px "DM Mono", monospace; letter-spacing: .06em; }
+.footer { padding: 22px 0 36px; color: #696573; text-align: center; font: 8px "DM Mono", monospace; }
+.workspace-grid { display: grid; align-items: start; gap: 14px; }
+@media (max-width: 760px) {
+  .app-shell { width: min(100% - 28px, 680px); }
+  .selector-row { grid-template-columns: 1fr; }
+  .knob-row { justify-content: flex-start; flex-wrap: wrap; }
+}
+@media (max-width: 540px) {
+  .app-shell { width: calc(100% - 20px); }
+  .build-label { display: none; }
+  .instrument-panel { padding: 13px; }
+  .knob-row { gap: 10px; }
+}
