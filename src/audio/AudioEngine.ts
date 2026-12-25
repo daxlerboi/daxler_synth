@@ -1,4 +1,4 @@
-import { calculateEnvelopeLevel, calculateFilterEnvelopeAmount, calculateUnisonLayerPitch, scaleLevelByVelocity } from "./dspMath";
+import { calculateEnvelopeLevel, calculateFilterEnvelopeAmount, calculateUnisonLayerPitch, calculateUnisonPhase, scaleLevelByVelocity } from "./dspMath";
 export type AudioEngineStatus = "offline" | "starting" | "ready" | "error";
 export type OscillatorWaveform = OscillatorType;
 export type FilterMode = "lowpass" | "highpass" | "bandpass";
@@ -150,6 +150,8 @@ export class AudioEngine {
   private unisonVoices = 1;
   private unisonDetuneCents = 18;
   private unisonWidth = 65;
+  private phaseMode: "reset" | "random" = "reset";
+  private unisonPhaseSpread = 180;
   private oscillatorBWaveform: OscillatorWaveform = "sine";
   private oscillatorBLevel = 0.5;
   private oscillatorBTuneSemitones = 0;
@@ -388,6 +390,11 @@ export class AudioEngine {
         layer.panner.pan.setTargetAtTime(layerPitch.pan, now, 0.012);
       });
     }
+  }
+
+  setPhaseSettings(settings: { mode?: "reset" | "random"; unisonSpreadDegrees?: number }): void {
+    if (settings.mode === "reset" || settings.mode === "random") this.phaseMode = settings.mode;
+    if (settings.unisonSpreadDegrees !== undefined && Number.isFinite(settings.unisonSpreadDegrees)) this.unisonPhaseSpread = this.clamp(settings.unisonSpreadDegrees, 0, 360);
   }
 
   setGlideSettings(settings: { time?: number; legatoOnly?: boolean }): void {
@@ -646,10 +653,17 @@ export class AudioEngine {
     sourceMixGain.gain.setValueAtTime(this.sourceMixCompensation(), now);
     this.voices.set(id, voice);
     this.lastMidiNote = midiNote;
-    oscillator.start(now);
-    for (const layer of unisonLayers) layer.oscillator.start(now);
-    oscillatorB.start(now);
-    subOscillator.start(now);
+    const basePhase = this.phaseMode === "random" ? Math.random() : 0;
+    oscillator.start(now, basePhase / Math.max(1, oscillator.frequency.value));
+    for (let index = 0; index < unisonLayers.length; index += 1) {
+      const layer = unisonLayers[index];
+      const phase = calculateUnisonPhase(basePhase, index, unisonLayers.length, this.unisonPhaseSpread);
+      layer.oscillator.start(now, phase / Math.max(1, layer.oscillator.frequency.value));
+    }
+    const phaseB = this.phaseMode === "random" ? Math.random() : 0;
+    const phaseSub = this.phaseMode === "random" ? Math.random() : 0;
+    oscillatorB.start(now, phaseB / Math.max(1, oscillatorB.frequency.value));
+    subOscillator.start(now, phaseSub / Math.max(1, subOscillator.frequency.value));
     // Start each voice at an independent point in the shared noise buffer.
     noiseSource.start(now, Math.random() * (this.noiseBuffer?.duration ?? 0));
   }
