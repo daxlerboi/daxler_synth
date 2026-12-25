@@ -48,6 +48,7 @@ interface ActiveVoice {
   filterEnvelopeStartedAt: number;
   filterReleaseStartedAt: number | null;
   filterReleaseStartAmount: number;
+  velocity: number;
   stopping: boolean;
   cleanedUp: boolean;
 }
@@ -308,7 +309,7 @@ export class AudioEngine {
     };
   }
 
-  noteOn(id: string, midiNote: number): void {
+  noteOn(id: string, midiNote: number, velocity = 0.85): void {
     if (!this.context || this.context.state !== "running" || !this.masterGain) {
       throw new Error("Power on the audio engine before playing notes.");
     }
@@ -349,7 +350,8 @@ export class AudioEngine {
     const sustainDetune = filterEnvelopeAmount * filterEnvelope.sustain * 100;
     const attackEnd = now + Math.max(0.001, envelope.attack);
     const decayEnd = attackEnd + Math.max(0.001, envelope.decay);
-    const peak = 1;
+    const noteVelocity = this.clamp(velocity, 0.01, 1);
+    const peak = noteVelocity;
 
     oscillator.type = this.waveform;
     oscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now);
@@ -424,6 +426,7 @@ export class AudioEngine {
       filterEnvelopeStartedAt: now,
       filterReleaseStartedAt: null,
       filterReleaseStartAmount: 0,
+      velocity: noteVelocity,
       stopping: false,
       cleanedUp: false,
     };
@@ -465,7 +468,7 @@ export class AudioEngine {
     voice.filter.detune.linearRampToValueAtTime(0, now + voice.filterEnvelope.release);
 
     voice.envelopeGain.gain.cancelScheduledValues(now);
-    voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, currentLevel), now);
+    voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, currentLevel * voice.velocity), now);
     voice.envelopeGain.gain.exponentialRampToValueAtTime(0.0001, now + release);
     this.scheduleVoiceStop(id, voice, now + release + 0.02);
   }
