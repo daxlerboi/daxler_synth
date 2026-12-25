@@ -152,12 +152,10 @@ export default function App() {
   };
 
   const handleTestTone = () => {
-    try {
-      getEngine().playTestTone();
-      setAudioError("");
-    } catch (error) {
-      setAudioError(error instanceof Error ? error.message : "Test tone could not play.");
-    }
+    if (audioStatus !== "ready") return;
+    const id = `patch-test:${Date.now()}`;
+    startNote(id, 69);
+    window.setTimeout(() => endNote(id), 420);
   };
 
   useEffect(() => {
@@ -364,7 +362,7 @@ export default function App() {
               <div className="master-output-controls">
                 <Slider label="MASTER LEVEL" value={masterVolume} min={0} max={100} unit="%" onChange={handleMasterVolume} />
                 <Toggle label="Mute" checked={muted} onChange={handleMute} />
-                <button className="test-tone-button" type="button" onClick={handleTestTone} disabled={audioStatus !== "ready"}>TEST TONE · 440 HZ</button>
+                <button className="test-tone-button" type="button" onClick={handleTestTone} disabled={audioStatus !== "ready"}>PATCH TEST · A4</button>
               </div>
             </section>
             {audioError && <p className="audio-error" role="alert">{audioError}</p>}
