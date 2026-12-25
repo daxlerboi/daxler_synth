@@ -176,6 +176,7 @@ export default function App() {
 
   const handleLoadSavedPatch = (name: string) => {
     if (!name) return;
+    if (preset === "custom" && !window.confirm("Replace your current edits with this saved patch?")) return;
     try {
       const stored = JSON.parse(window.localStorage.getItem("daxler-synth-user-patches-v1") || "{}") as Record<string, unknown>;
       const settings = stored[name];
@@ -206,10 +207,16 @@ export default function App() {
       try {
         const payload = JSON.parse(String(reader.result)) as { format?: string; version?: number; settings?: Record<string, unknown> };
         const settings = payload.settings;
-        const required = ["waveform", "waveformB", "level", "levelB", "cutoff", "resonance", "filterMode", "attack", "decay", "sustain", "release"];
+        const numericKeys = ["level", "levelB", "tune", "fineTune", "pitchBend", "pan", "distortion", "glideTime", "delayTime", "delayFeedback", "delayMix", "reverbMix", "lfoRate", "lfoDepth", "unisonVoices", "unisonDetune", "unisonWidth", "subLevel", "noiseLevel", "attack", "decay", "sustain", "release", "cutoff", "resonance", "filterAttack", "filterDecay", "filterSustain", "filterRelease", "filterAmount"];
+        const booleanKeys = ["enabled", "oscillatorBEnabled", "subEnabled", "noiseEnabled", "legatoOnly"];
+        const validWaveforms = ["sine", "saw", "square", "triangle"];
         if (payload.format !== "daxler-synth-patch" || payload.version !== 1 || !settings
-          || required.some((key) => !(key in settings))) {
-          throw new Error("This file is not a supported DAXLER SYNTH patch.");
+          || !validWaveforms.includes(String(settings.waveform))
+          || !validWaveforms.includes(String(settings.waveformB))
+          || !["lowpass", "highpass", "bandpass"].includes(String(settings.filterMode))
+          || numericKeys.some((key) => typeof settings[key] !== "number" || !Number.isFinite(settings[key]))
+          || booleanKeys.some((key) => typeof settings[key] !== "boolean")) {
+          throw new Error("This file is not a valid DAXLER SYNTH patch.");
         }
         window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(settings));
         window.location.reload();
