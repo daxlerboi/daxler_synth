@@ -323,13 +323,14 @@ export class AudioEngine {
           voice.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
           voice.unisonLayers.forEach((layer, index) => { const layerPitch = this.getUnisonLayerPitch(index, voice.unisonLayers.length); layer.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + layerPitch.semitones), now, 0.012); });
           voice.subOscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
+          if (this.hardSyncEnabled) voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
         }
       }
     }
   }
 
   setHardSyncSettings(settings: { enabled?: boolean; ratio?: number }): void {
-    if ( (settings.enabled !== undefined && typeof settings.enabled === "boolean")) this.hardSyncEnabled = settings.enabled;
+    if (settings.enabled !== undefined) this.hardSyncEnabled = settings.enabled;
     if (settings.ratio !== undefined && Number.isFinite(settings.ratio)) this.hardSyncRatio = this.clamp(settings.ratio, 1.01, 8);
     const now = this.context?.currentTime ?? 0;
     if (!this.context) return;
