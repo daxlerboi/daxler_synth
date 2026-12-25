@@ -4,10 +4,10 @@ A browser-based synthesizer for expressive electronic sound design, initially fo
 
 ## Project status
 
-**Current phase:** Stage 2 — Audio engine  
-**Implemented:** Web Audio lifecycle and master output; polyphonic dual-oscillator voice; independent A/B waveform, level, coarse semitone and fine cent tuning controls; global ±2-semitone pitch bend; Oscillator A unison from 1 to 7 voices with detune, stereo width and gain compensation; a dedicated octave-down sub oscillator and looped white-noise source, each with independent level and enable controls; on-screen and computer-keyboard input; per-voice ADSR envelope; strict eight-voice allocation ceiling with deterministic voice stealing and centralized cleanup; three-octave keyboard with octave shifting and hardened pointer/note tracking; per-voice low-pass/high-pass/band-pass filters with live cutoff/resonance and bipolar filter ADSR modulation.
+**Current phase:** Stage 3 — Playable sound-design instrument  
+**Implemented:** Dual oscillators, sub and noise sources; per-note velocity; five-octave on-screen keyboard and computer-keyboard input; Web MIDI note input; unison and global voice pan; amp/filter ADSR; detune-based filter envelope; portamento with legato-only mode; a filter LFO; soft-clip distortion, delay and convolution reverb; named local patches, automatic current-patch persistence, JSON import/export, factory-preset confirmation and undo; eight-voice allocation and voice cleanup.
 
-The current oscillator and native filter are playable foundations, not the finished wavetable instrument. Modulation, effects and real preset loading are not connected yet. CI build verification is tracked per commit; real-browser audio audition and voice-stress verification remain pending.
+The current engine uses native Web Audio oscillators and filters; it is not yet a wavetable synth. MIDI hardware behavior, audio quality, envelope interactions and effect levels still need real-browser/device testing. CI verifies TypeScript and the production build, not audible correctness.
 
 ## Play locally
 
@@ -29,7 +29,7 @@ Use headphones and start with a low master level.
 ## Current implementation
 
 - Web Audio AudioContext lifecycle, master gain, volume and mute.
-- Short 440 Hz test tone routed through the master output chain.
+- Patch-aware A4 test audition routed through the active voice, envelope, filter and effect chain.
 - Per-voice RMS-style source-mix compensation for layered A/B/sub/noise levels, plus a master DynamicsCompressorNode safety stage (not a brickwall limiter).
 - Polyphonic native oscillators A and B, an octave-down sine sub source and a looped white-noise source, all routed through shared per-voice amp/filter stages.
 - Independent Oscillator B enable, waveform, level and semitone tuning controls; B is disabled by default.
@@ -38,11 +38,14 @@ Use headphones and start with a low master level.
 - Sine, sawtooth, square and triangle waveforms.
 - Oscillator A unison (1/3/5/7 layers), symmetric detune (0–50 cents), stereo width (0–100%) and per-layer 1/√N gain compensation; voice-count changes apply to new notes while detune/width update held notes.
 - Live oscillator waveform, level, enable, coarse semitone and fine cent tuning settings for A and B; global ±2-semitone pitch bend for A, B and Sub. B, Sub and Noise can play without A when enabled with a non-zero level.
-- Thirty-six chromatic on-screen notes across three octaves, octave shifting and computer-keyboard input.
-- Per-voice attack, decay, sustain and release envelope.
+- Sixty chromatic on-screen notes across five octaves, octave shifting and computer-keyboard input; pointer pressure is passed as note velocity on touch/pen input.
+- Per-note velocity-sensitive amp envelope, plus configurable portamento with legato-only behavior.
+- Global voice pan and a filter-targeted sine LFO with rate/depth controls.
+- Master soft-clip distortion, feedback delay and generated-impulse convolution reverb.
+- Local automatic patch persistence, named save/load, JSON import/export, factory preset overwrite confirmation and undo.
 - Strict eight-voice allocation cap; oldest releasing voice is stolen first, otherwise the oldest held voice, with a brief fade and centralized idempotent cleanup.
 - Per-voice native Biquad filters with low-pass, high-pass and band-pass modes; smoothed cutoff and resonance controls.
-- Explicitly unimplemented: modulation, effects, real preset loading, MIDI input and WAV export.
+- Still unimplemented: full modulation matrix/routing, additional LFO shapes/destinations, WAV export, and advanced MIDI CC/pitch-bend mapping.
 
 ## Documentation
 
