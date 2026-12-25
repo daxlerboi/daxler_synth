@@ -295,8 +295,8 @@ export class AudioEngine {
     for (const voice of this.voices.values()) {
       if (voice.stopping) continue;
       voice.filter.type = this.filterSettings.mode;
-      const modulation = this.currentFilterEnvelopeAmount(voice, now);
-      voice.filter.frequency.setTargetAtTime(this.filterFrequency(this.filterSettings.cutoff, modulation), now, 0.018);
+      // Keep the envelope on detune so live cutoff changes only move its base frequency.
+      voice.filter.frequency.setTargetAtTime(this.filterSettings.cutoff, now, 0.018);
       voice.filter.Q.setTargetAtTime(q, now, 0.018);
     }
   }
@@ -347,9 +347,9 @@ export class AudioEngine {
     const filterEnvelopeAmount = this.filterSettings.envelopeAmount;
     const filterAttackEnd = now + Math.max(0.001, filterEnvelope.attack);
     const filterDecayEnd = filterAttackEnd + Math.max(0.001, filterEnvelope.decay);
-    const baseCutoff = this.filterFrequency(this.filterSettings.cutoff, 0);
-    const peakCutoff = this.filterFrequency(this.filterSettings.cutoff, filterEnvelopeAmount);
-    const sustainCutoff = this.filterFrequency(this.filterSettings.cutoff, filterEnvelopeAmount * filterEnvelope.sustain);
+    const baseCutoff = this.filterSettings.cutoff;
+    const peakDetune = filterEnvelopeAmount * 100;
+    const sustainDetune = filterEnvelopeAmount * filterEnvelope.sustain * 100;
     const attackEnd = now + Math.max(0.001, envelope.attack);
     const decayEnd = attackEnd + Math.max(0.001, envelope.decay);
     const peak = 1;
@@ -369,8 +369,10 @@ export class AudioEngine {
     noiseLevelGain.gain.setValueAtTime(this.noiseEnabled ? this.noiseLevel * VOICE_LEVEL_SCALE : 0, now);
     filter.type = this.filterSettings.mode;
     filter.frequency.setValueAtTime(baseCutoff, now);
-    filter.frequency.linearRampToValueAtTime(peakCutoff, filterAttackEnd);
-    filter.frequency.linearRampToValueAtTime(sustainCutoff, filterDecayEnd);
+    // Detune is linear in cents, matching the semitone-domain ADSR estimate.
+    filter.detune.setValueAtTime(0, now);
+    filter.detune.linearRampToValueAtTime(peakDetune, filterAttackEnd);
+    filter.detune.linearRampToValueAtTime(sustainDetune, filterDecayEnd);
     filter.Q.setValueAtTime(0.0001 + Math.pow(this.filterSettings.resonance / 100, 2) * 18, now);
 
     oscillator.connect(levelGain);
@@ -437,7 +439,8 @@ export class AudioEngine {
     for (const layer of unisonLayers) layer.oscillator.start(now);
     oscillatorB.start(now);
     subOscillator.start(now);
-    noiseSource.start(now);
+    // Start each voice at an independent point in the shared noise buffer.
+    noiseSource.start(now, Math.random() * (this.noiseBuffer?.duration ?? 0));
   }
 
   noteOff(id: string, releaseOverride?: number): void {
@@ -463,9 +466,9 @@ export class AudioEngine {
     const filterAmountNow = this.currentFilterEnvelopeAmount(voice, now);
     voice.filterReleaseStartedAt = now;
     voice.filterReleaseStartAmount = filterAmountNow;
-    voice.filter.frequency.cancelScheduledValues(now);
-    voice.filter.frequency.setValueAtTime(this.filterFrequency(this.filterSettings.cutoff, filterAmountNow), now);
-    voice.filter.frequency.linearRampToValueAtTime(this.filterFrequency(this.filterSettings.cutoff, 0), now + voice.filterEnvelope.release);
+    voice.filter.detune.cancelScheduledValues(now);
+    voice.filter.detune.setValueAtTime(filterAmountNow * 100, now);
+    voice.filter.detune.linearRampToValueAtTime(0, now + voice.filterEnvelope.release);
 
     voice.envelopeGain.gain.cancelScheduledValues(now);
     voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, currentLevel), now);
