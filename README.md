@@ -55,4 +55,4 @@ Use headphones and start with a low master level.
 
 ## Verification
 
-The repository implementation is committed. Run `npm test`, `npm run typecheck` and `npm run build`; audible behavior must also be tested in a real browser. Do not treat a successful file commit as proof of a successful build or audio test.
+The repository implementation is committed. Run `npm run lint`, `npm test`, `npm run typecheck` and `npm run build`. Use `npm run format` to apply the configured Prettier style; audible behavior must also be tested in a real browser. Do not treat a successful file commit as proof of a successful build or audio test.
