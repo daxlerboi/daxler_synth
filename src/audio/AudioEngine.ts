@@ -1,3 +1,4 @@
+import { calculateFilterEnvelopeAmount, calculateUnisonLayerPitch, scaleLevelByVelocity } from "./dspMath";
 export type AudioEngineStatus = "offline" | "starting" | "ready" | "error";
 export type OscillatorWaveform = OscillatorType;
 export type FilterMode = "lowpass" | "highpass" | "bandpass";
@@ -464,7 +465,7 @@ export class AudioEngine {
     this.scheduleNoteFrequency(subOscillator.frequency, previousMidi, midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones, now);
     envelopeGain.gain.setValueAtTime(0.0001, now);
     envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
-    envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain * noteVelocity), decayEnd);
+    envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, scaleLevelByVelocity(envelope.sustain, noteVelocity)), decayEnd);
     levelGainB.gain.setValueAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now);
     subLevelGain.gain.setValueAtTime(this.subEnabled ? this.subLevel * VOICE_LEVEL_SCALE : 0, now);
     noiseLevelGain.gain.setValueAtTime(this.noiseEnabled ? this.noiseLevel * VOICE_LEVEL_SCALE : 0, now);
@@ -575,7 +576,7 @@ export class AudioEngine {
     voice.filter.detune.linearRampToValueAtTime(0, now + voice.filterEnvelope.release);
 
     voice.envelopeGain.gain.cancelScheduledValues(now);
-    voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, currentLevel * voice.velocity), now);
+    voice.envelopeGain.gain.setValueAtTime(Math.max(0.0001, scaleLevelByVelocity(currentLevel, voice.velocity)), now);
     voice.envelopeGain.gain.exponentialRampToValueAtTime(0.0001, now + release);
     this.scheduleVoiceStop(id, voice, now + release + 0.02);
   }
@@ -698,14 +699,7 @@ export class AudioEngine {
   }
 
   private getUnisonLayerPitch(index: number, layerCount: number): { semitones: number; pan: number } {
-    if (layerCount <= 0) return { semitones: 0, pan: 0 };
-    const pair = Math.floor(index / 2) + 1;
-    const direction = index % 2 === 0 ? -1 : 1;
-    const fraction = pair / Math.ceil(layerCount / 2);
-    return {
-      semitones: direction * this.unisonDetuneCents * fraction / 200,
-      pan: direction * this.unisonWidth / 100 * fraction,
-    };
+    return calculateUnisonLayerPitch(index, layerCount, this.unisonDetuneCents, this.unisonWidth);
   }
 
   private sourceMixCompensation(): number {
@@ -721,20 +715,14 @@ export class AudioEngine {
   }
 
   private currentFilterEnvelopeAmount(voice: ActiveVoice, now: number): number {
-    const env = voice.filterEnvelope;
-    if (voice.filterReleaseStartedAt !== null) {
-      const progress = this.clamp((now - voice.filterReleaseStartedAt) / env.release, 0, 1);
-      return voice.filterReleaseStartAmount * (1 - progress);
-    }
-    const elapsed = Math.max(0, now - voice.filterEnvelopeStartedAt);
-    const attack = Math.max(0.001, env.attack);
-    const decay = Math.max(0.001, env.decay);
-    if (elapsed < attack) return voice.filterEnvelopeAmount * (elapsed / attack);
-    if (elapsed < attack + decay) {
-      const progress = (elapsed - attack) / decay;
-      return voice.filterEnvelopeAmount * (1 + (env.sustain - 1) * progress);
-    }
-    return voice.filterEnvelopeAmount * env.sustain;
+    return calculateFilterEnvelopeAmount(
+      voice.filterEnvelope,
+      voice.filterEnvelopeAmount,
+      voice.filterEnvelopeStartedAt,
+      voice.filterReleaseStartedAt,
+      voice.filterReleaseStartAmount,
+      now,
+    );
   }
 
   private midiToFrequency(midiNote: number, tuneSemitones = this.tuneSemitones): number {
