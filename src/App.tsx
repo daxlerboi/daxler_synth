@@ -57,6 +57,7 @@ export default function App() {
   const [fineTune, setFineTune] = useState(0);
   const [pitchBend, setPitchBend] = useState(0);
   const [pan, setPan] = useState(0);
+  const [distortion, setDistortion] = useState(0);
   const [unisonVoices, setUnisonVoices] = useState(1);
   const [unisonDetune, setUnisonDetune] = useState(18);
   const [unisonWidth, setUnisonWidth] = useState(65);
@@ -81,7 +82,7 @@ export default function App() {
   const [savedPatchNames, setSavedPatchNames] = useState<string[]>([]);
   const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
@@ -103,6 +104,7 @@ export default function App() {
       engine.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
       engine.setPitchBend(current.pitchBend);
       engine.setPan(current.pan);
+      engine.setDistortion(current.distortion);
       engine.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
@@ -209,6 +211,7 @@ export default function App() {
       await engine.start();
       engine.setMasterVolume(masterVolume / 100);
       engine.setMuted(muted);
+      engine.setDistortion(settingsRef.current.distortion);
       setAudioStatus("ready");
     } catch (error) {
       setAudioStatus("error");
@@ -317,6 +320,13 @@ export default function App() {
     engineRef.current?.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
   };
 
+  const syncDistortion = (value: number) => {
+    setDistortion(value);
+    settingsRef.current = { ...settingsRef.current, distortion: value };
+    setPreset("custom");
+    engineRef.current?.setDistortion(value);
+  };
+
   const syncPan = (value: number) => {
     setPan(value);
     settingsRef.current = { ...settingsRef.current, pan: value };
@@ -404,7 +414,7 @@ export default function App() {
           settingsRef.current = current;
           setPreset("custom");
           setWaveform(current.waveform); setLevel(current.level); setTune(current.tune); setFineTune(current.fineTune);
-          setPitchBend(current.pitchBend); setPan(current.pan ?? 0); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
+          setPitchBend(current.pitchBend); setPan(current.pan ?? 0); setDistortion(current.distortion ?? 0); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
           setUnisonWidth(current.unisonWidth); setOscillatorEnabled(current.enabled);
           setWaveformB(current.waveformB); setLevelB(current.levelB); setTuneB(current.tuneB); setFineTuneB(current.fineTuneB);
           setOscillatorBEnabled(current.oscillatorBEnabled); setSubEnabled(current.subEnabled); setSubLevel(current.subLevel);
@@ -426,7 +436,7 @@ export default function App() {
     } catch {
       setAudioError("Could not save the current patch in this browser.");
     }
-  }, [waveform, level, pan, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
+  }, [waveform, level, pan, distortion, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
 
   return (
     <main className="app-shell">
@@ -643,7 +653,7 @@ export default function App() {
             <h2>Build the weight. Add the space.</h2>
             <p>Effects will be implemented after the core voice engine. These are planned slots, not active processors.</p>
             <div className="placeholder-grid">
-              <article><span className="panel-index">FX 01</span><strong>DISTORTION</strong><small>DRIVE · TONE · MIX</small><span className="module-status">PLANNED</span></article>
+              <article className="fx-module"><span className="panel-index">FX 01 · MASTER BUS</span><strong>DISTORTION / SOFT CLIP</strong><small>DRIVE · OVERSAMPLED 4×</small><Slider label="DRIVE" value={distortion} min={0} max={100} unit="%" onChange={syncDistortion} /><span className="module-status">{distortion > 0 ? "ACTIVE · MASTER SATURATION" : "BYPASSED"}</span></article>
               <article><span className="panel-index">FX 02</span><strong>DELAY</strong><small>TIME · FEEDBACK · MIX</small><span className="module-status">PLANNED</span></article>
               <article><span className="panel-index">FX 03</span><strong>REVERB</strong><small>SIZE · DAMPING · MIX</small><span className="module-status">PLANNED</span></article>
             </div>
