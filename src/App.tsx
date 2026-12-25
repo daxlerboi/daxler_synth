@@ -30,7 +30,7 @@ const presetOptions = [
 
 const computerKeys: Record<string, number> = { a: 0, w: 1, s: 2, e: 3, d: 4, f: 5, t: 6, g: 7, y: 8, h: 9, u: 10, j: 11, k: 12 };
 const noteNames = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
-const pianoOffsets = Array.from({ length: 36 }, (_, offset) => offset);
+const pianoOffsets = Array.from({ length: 60 }, (_, offset) => offset);
 const makeNoteName = (midi: number) => `${noteNames[midi % 12]}${Math.floor(midi / 12) - 1}`;
 
 const tabs: { id: WorkspaceTab; label: string; number: string }[] = [
@@ -65,7 +65,7 @@ export default function App() {
   const [decay, setDecay] = useState(180);
   const [sustain, setSustain] = useState(72);
   const [release, setRelease] = useState(160);
-  const [cutoff, setCutoff] = useState(12000);
+  const [cutoff, setCutoff] = useState(4000);
   const [resonance, setResonance] = useState(18);
   const [filterMode, setFilterMode] = useState<FilterMode>("lowpass");
   const [filterAttack, setFilterAttack] = useState(5);
@@ -354,7 +354,7 @@ export default function App() {
   const applyPreset = (id: string) => {
     if (preset === "custom" && !window.confirm("Replace your current edits with this factory preset?")) return;
     const patches = {
-      init: { waveform: "saw" as WaveformType, level: 75, oscillatorBEnabled: false, waveformB: "sine" as WaveformType, levelB: 50, tuneB: 0, fineTuneB: 0, subEnabled: false, subLevel: 35, noiseEnabled: false, noiseLevel: 20, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 18, unisonWidth: 65, attack: 12, decay: 180, sustain: 72, release: 160, cutoff: 12000, resonance: 18, filterMode: "lowpass" as FilterMode, filterAttack: 5, filterDecay: 350, filterSustain: 0, filterRelease: 180, filterAmount: 24, oscillatorEnabled: true },
+      init: { waveform: "saw" as WaveformType, level: 75, oscillatorBEnabled: false, waveformB: "sine" as WaveformType, levelB: 50, tuneB: 0, fineTuneB: 0, subEnabled: false, subLevel: 35, noiseEnabled: false, noiseLevel: 20, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 18, unisonWidth: 65, attack: 12, decay: 180, sustain: 72, release: 160, cutoff: 4000, resonance: 18, filterMode: "lowpass" as FilterMode, filterAttack: 5, filterDecay: 350, filterSustain: 0, filterRelease: 180, filterAmount: 24, oscillatorEnabled: true },
       donk: { waveform: "square" as WaveformType, level: 72, oscillatorBEnabled: true, waveformB: "sine" as WaveformType, levelB: 58, tuneB: 7, fineTuneB: 0, subEnabled: true, subLevel: 28, noiseEnabled: false, noiseLevel: 12, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 12, unisonWidth: 35, attack: 2, decay: 110, sustain: 48, release: 90, cutoff: 7200, resonance: 22, filterMode: "lowpass" as FilterMode, filterAttack: 2, filterDecay: 180, filterSustain: 12, filterRelease: 120, filterAmount: 18, oscillatorEnabled: true },
       "hard-house": { waveform: "saw" as WaveformType, level: 68, oscillatorBEnabled: true, waveformB: "saw" as WaveformType, levelB: 42, tuneB: 0, fineTuneB: 8, subEnabled: true, subLevel: 22, noiseEnabled: false, noiseLevel: 10, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 5, unisonDetune: 24, unisonWidth: 80, attack: 8, decay: 260, sustain: 78, release: 220, cutoff: 11000, resonance: 14, filterMode: "lowpass" as FilterMode, filterAttack: 4, filterDecay: 300, filterSustain: 65, filterRelease: 200, filterAmount: 8, oscillatorEnabled: true },
       "ukg-sub": { waveform: "sine" as WaveformType, level: 35, oscillatorBEnabled: true, waveformB: "square" as WaveformType, levelB: 24, tuneB: 12, fineTuneB: 0, subEnabled: true, subLevel: 62, noiseEnabled: false, noiseLevel: 8, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 10, unisonWidth: 45, attack: 4, decay: 190, sustain: 64, release: 140, cutoff: 4800, resonance: 12, filterMode: "lowpass" as FilterMode, filterAttack: 3, filterDecay: 240, filterSustain: 35, filterRelease: 160, filterAmount: 12, oscillatorEnabled: true },
@@ -611,7 +611,7 @@ export default function App() {
               <p className="panel-note">Each note gets its own filter movement. Amount is measured in semitones relative to the cutoff.</p>
             </section>
             <section className="keyboard-panel" aria-label="Playable keyboard">
-              <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD · 3 OCTAVES</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
+              <div className="keyboard-heading"><div><span className="panel-index">INPUT / 01</span><strong>PLAYABLE KEYBOARD · 5 OCTAVES</strong></div><span>COMPUTER KEYS · A W S E D F T G Y H U J K</span></div>
               <div className="keyboard-toolbar"><div className="octave-controls"><button type="button" onClick={() => changeOctave(-1)} disabled={octaveShift <= -2}>− OCTAVE</button><span>OCTAVE SHIFT {octaveShift > 0 ? `+${octaveShift}` : octaveShift}</span><button type="button" onClick={() => changeOctave(1)} disabled={octaveShift >= 2}>+ OCTAVE</button></div><span className="active-voice-count">{pressedMidiNotes.length} ACTIVE {pressedMidiNotes.length === 1 ? "NOTE" : "NOTES"}</span></div>
               <div className="piano-scroll"><div className="piano-keys">{pianoOffsets.map((offset) => {
                 const midi = 36 + octaveShift * 12 + offset;
@@ -620,7 +620,7 @@ export default function App() {
                 const active = pressedMidiNotes.includes(midi);
                 return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !((oscillatorEnabled && level > 0) || (oscillatorBEnabled && levelB > 0) || (subEnabled && subLevel > 0) || (noiseEnabled && noiseLevel > 0))} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi, event.pointerType === "mouse" ? 0.85 : Math.max(0.15, event.pressure)); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`)}>{name}</button>;
               })}</div></div>
-              <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all three octaves." : "Power on the audio engine to play notes."}</p>
+              <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all five octaves." : "Power on the audio engine to play notes."}</p>
             </section>
           </div>
         )}
