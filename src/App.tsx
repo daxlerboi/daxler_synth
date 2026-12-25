@@ -68,6 +68,8 @@ export default function App() {
   const [delayFeedback, setDelayFeedback] = useState(28);
   const [delayMix, setDelayMix] = useState(0);
   const [reverbMix, setReverbMix] = useState(0);
+  const [lfoRate, setLfoRate] = useState(2);
+  const [lfoDepth, setLfoDepth] = useState(0);
   const [unisonVoices, setUnisonVoices] = useState(1);
   const [unisonDetune, setUnisonDetune] = useState(18);
   const [unisonWidth, setUnisonWidth] = useState(65);
@@ -96,7 +98,7 @@ export default function App() {
   const midiAccessRef = useRef<MidiAccessLike | null>(null);
   const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
@@ -122,6 +124,7 @@ export default function App() {
       engine.setGlideSettings({ time: current.glideTime / 1000, legatoOnly: current.legatoOnly });
       engine.setDelaySettings({ time: current.delayTime / 1000, feedback: current.delayFeedback / 100, mix: current.delayMix / 100 });
       engine.setReverbMix(current.reverbMix / 100);
+      engine.setLfoSettings({ rate: current.lfoRate, depth: current.lfoDepth });
       engine.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
@@ -243,6 +246,7 @@ export default function App() {
       engine.setDistortion(settingsRef.current.distortion);
       engine.setDelaySettings({ time: settingsRef.current.delayTime / 1000, feedback: settingsRef.current.delayFeedback / 100, mix: settingsRef.current.delayMix / 100 });
       engine.setReverbMix(settingsRef.current.reverbMix / 100);
+      engine.setLfoSettings({ rate: settingsRef.current.lfoRate, depth: settingsRef.current.lfoDepth });
       setAudioStatus("ready");
     } catch (error) {
       setAudioStatus("error");
@@ -403,6 +407,15 @@ export default function App() {
     engineRef.current?.setDelaySettings({ time: current.delayTime / 1000, feedback: current.delayFeedback / 100, mix: current.delayMix / 100 });
   };
 
+  const syncLfoSettings = (next: { rate?: number; depth?: number }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    setPreset("custom");
+    if (next.rate !== undefined) setLfoRate(next.rate);
+    if (next.depth !== undefined) setLfoDepth(next.depth);
+    engineRef.current?.setLfoSettings({ rate: current.lfoRate, depth: current.lfoDepth });
+  };
+
   const syncReverbMix = (value: number) => {
     setReverbMix(value);
     settingsRef.current = { ...settingsRef.current, reverbMix: value };
@@ -470,10 +483,10 @@ export default function App() {
       setAudioError("Could not create a preset undo snapshot.");
     }
     const patches = {
-      init: { waveform: "saw" as WaveformType, level: 75, oscillatorBEnabled: false, waveformB: "sine" as WaveformType, levelB: 50, tuneB: 0, fineTuneB: 0, subEnabled: false, subLevel: 35, noiseEnabled: false, noiseLevel: 20, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 18, unisonWidth: 65, attack: 12, decay: 180, sustain: 72, release: 160, cutoff: 4000, resonance: 18, filterMode: "lowpass" as FilterMode, filterAttack: 5, filterDecay: 350, filterSustain: 0, filterRelease: 180, filterAmount: 24, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0 },
-      donk: { waveform: "square" as WaveformType, level: 72, oscillatorBEnabled: true, waveformB: "sine" as WaveformType, levelB: 58, tuneB: 7, fineTuneB: 0, subEnabled: true, subLevel: 28, noiseEnabled: false, noiseLevel: 12, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 12, unisonWidth: 35, attack: 2, decay: 110, sustain: 48, release: 90, cutoff: 7200, resonance: 22, filterMode: "lowpass" as FilterMode, filterAttack: 2, filterDecay: 180, filterSustain: 12, filterRelease: 120, filterAmount: 18, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0 },
-      "hard-house": { waveform: "saw" as WaveformType, level: 68, oscillatorBEnabled: true, waveformB: "saw" as WaveformType, levelB: 42, tuneB: 0, fineTuneB: 8, subEnabled: true, subLevel: 22, noiseEnabled: false, noiseLevel: 10, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 5, unisonDetune: 24, unisonWidth: 80, attack: 8, decay: 260, sustain: 78, release: 220, cutoff: 11000, resonance: 14, filterMode: "lowpass" as FilterMode, filterAttack: 4, filterDecay: 300, filterSustain: 65, filterRelease: 200, filterAmount: 8, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0 },
-      "ukg-sub": { waveform: "sine" as WaveformType, level: 35, oscillatorBEnabled: true, waveformB: "square" as WaveformType, levelB: 24, tuneB: 12, fineTuneB: 0, subEnabled: true, subLevel: 62, noiseEnabled: false, noiseLevel: 8, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 10, unisonWidth: 45, attack: 4, decay: 190, sustain: 64, release: 140, cutoff: 4800, resonance: 12, filterMode: "lowpass" as FilterMode, filterAttack: 3, filterDecay: 240, filterSustain: 35, filterRelease: 160, filterAmount: 12, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0 },
+      init: { waveform: "saw" as WaveformType, level: 75, oscillatorBEnabled: false, waveformB: "sine" as WaveformType, levelB: 50, tuneB: 0, fineTuneB: 0, subEnabled: false, subLevel: 35, noiseEnabled: false, noiseLevel: 20, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 18, unisonWidth: 65, attack: 12, decay: 180, sustain: 72, release: 160, cutoff: 4000, resonance: 18, filterMode: "lowpass" as FilterMode, filterAttack: 5, filterDecay: 350, filterSustain: 0, filterRelease: 180, filterAmount: 24, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0, lfoRate: 2, lfoDepth: 0 },
+      donk: { waveform: "square" as WaveformType, level: 72, oscillatorBEnabled: true, waveformB: "sine" as WaveformType, levelB: 58, tuneB: 7, fineTuneB: 0, subEnabled: true, subLevel: 28, noiseEnabled: false, noiseLevel: 12, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 12, unisonWidth: 35, attack: 2, decay: 110, sustain: 48, release: 90, cutoff: 7200, resonance: 22, filterMode: "lowpass" as FilterMode, filterAttack: 2, filterDecay: 180, filterSustain: 12, filterRelease: 120, filterAmount: 18, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0, lfoRate: 2, lfoDepth: 0 },
+      "hard-house": { waveform: "saw" as WaveformType, level: 68, oscillatorBEnabled: true, waveformB: "saw" as WaveformType, levelB: 42, tuneB: 0, fineTuneB: 8, subEnabled: true, subLevel: 22, noiseEnabled: false, noiseLevel: 10, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 5, unisonDetune: 24, unisonWidth: 80, attack: 8, decay: 260, sustain: 78, release: 220, cutoff: 11000, resonance: 14, filterMode: "lowpass" as FilterMode, filterAttack: 4, filterDecay: 300, filterSustain: 65, filterRelease: 200, filterAmount: 8, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0, lfoRate: 2, lfoDepth: 0 },
+      "ukg-sub": { waveform: "sine" as WaveformType, level: 35, oscillatorBEnabled: true, waveformB: "square" as WaveformType, levelB: 24, tuneB: 12, fineTuneB: 0, subEnabled: true, subLevel: 62, noiseEnabled: false, noiseLevel: 8, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 10, unisonWidth: 45, attack: 4, decay: 190, sustain: 64, release: 140, cutoff: 4800, resonance: 12, filterMode: "lowpass" as FilterMode, filterAttack: 3, filterDecay: 240, filterSustain: 35, filterRelease: 160, filterAmount: 12, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0, lfoRate: 2, lfoDepth: 0 },
     };
     const patch = patches[id as keyof typeof patches] ?? patches.init;
     setPreset(id in patches ? id : "init");
@@ -488,6 +501,7 @@ export default function App() {
     setFilterRelease(patch.filterRelease); setFilterAmount(patch.filterAmount); setOscillatorEnabled(patch.oscillatorEnabled);
     setPan(patch.pan); setDistortion(patch.distortion); setGlideTime(patch.glideTime); setLegatoOnly(patch.legatoOnly);
     setDelayTime(patch.delayTime); setDelayFeedback(patch.delayFeedback); setDelayMix(patch.delayMix); setReverbMix(patch.reverbMix);
+    setLfoRate(patch.lfoRate); setLfoDepth(patch.lfoDepth);
     const nextSettings = { ...settingsRef.current, ...patch, enabled: patch.oscillatorEnabled };
     settingsRef.current = nextSettings;
     const engine = engineRef.current;
@@ -500,6 +514,7 @@ export default function App() {
     engine?.setGlideSettings({ time: patch.glideTime / 1000, legatoOnly: patch.legatoOnly });
     engine?.setDelaySettings({ time: patch.delayTime / 1000, feedback: patch.delayFeedback / 100, mix: patch.delayMix / 100 });
     engine?.setReverbMix(patch.reverbMix / 100);
+    engine?.setLfoSettings({ rate: patch.lfoRate, depth: patch.lfoDepth });
     engine?.setUnisonSettings({ voices: patch.unisonVoices, detuneCents: patch.unisonDetune, width: patch.unisonWidth });
     engine?.setAmpEnvelope({ attack: patch.attack / 1000, decay: patch.decay / 1000, sustain: patch.sustain / 100, release: patch.release / 1000 });
     engine?.setFilterSettings({ cutoff: patch.cutoff, resonance: patch.resonance, mode: patch.filterMode, envelope: { attack: patch.filterAttack / 1000, decay: patch.filterDecay / 1000, sustain: patch.filterSustain / 100, release: patch.filterRelease / 1000 }, envelopeAmount: patch.filterAmount });
@@ -533,7 +548,8 @@ export default function App() {
           setPitchBend(current.pitchBend); setPan(current.pan ?? 0); setDistortion(current.distortion ?? 0);
           setGlideTime(current.glideTime ?? 0); setLegatoOnly(current.legatoOnly ?? true);
           setDelayTime(current.delayTime ?? 320); setDelayFeedback(current.delayFeedback ?? 28);
-          setDelayMix(current.delayMix ?? 0); setReverbMix(current.reverbMix ?? 0); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
+          setDelayMix(current.delayMix ?? 0); setReverbMix(current.reverbMix ?? 0);
+          setLfoRate(current.lfoRate ?? 2); setLfoDepth(current.lfoDepth ?? 0); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
           setUnisonWidth(current.unisonWidth); setOscillatorEnabled(current.enabled);
           setWaveformB(current.waveformB); setLevelB(current.levelB); setTuneB(current.tuneB); setFineTuneB(current.fineTuneB);
           setOscillatorBEnabled(current.oscillatorBEnabled); setSubEnabled(current.subEnabled); setSubLevel(current.subLevel);
@@ -555,7 +571,7 @@ export default function App() {
     } catch {
       setAudioError("Could not save the current patch in this browser.");
     }
-  }, [waveform, level, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
+  }, [waveform, level, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
 
   return (
     <main className="app-shell">
@@ -765,7 +781,7 @@ export default function App() {
             <h2>Give movement to your sound.</h2>
             <p>LFOs, envelopes and modulation routing will live here. This section is a layout placeholder; no modulation is active yet.</p>
             <div className="placeholder-grid">
-              <article><span className="panel-index">MOD 01</span><strong>LFO 1</strong><small>RATE · SHAPE · DEPTH</small><span className="module-status">PLANNED</span></article>
+              <article className="fx-module"><span className="panel-index">MOD 01 · FILTER DETUNE</span><strong>LFO 1 · SINE</strong><Slider label="RATE" value={lfoRate} min={0.05} max={20} step={0.05} unit=" Hz" onChange={(value) => syncLfoSettings({ rate: value })} /><Slider label="DEPTH" value={lfoDepth} min={0} max={100} unit="%" onChange={(value) => syncLfoSettings({ depth: value })} /><span className="module-status">{lfoDepth > 0 ? "ACTIVE · FILTER MODULATION" : "READY · ZERO DEPTH"}</span></article>
               <article><span className="panel-index">MOD 02</span><strong>AMP ENVELOPE</strong><small>ATTACK · DECAY · SUSTAIN · RELEASE</small><span className="module-status">PLANNED</span></article>
               <article><span className="panel-index">MOD 03</span><strong>ROUTING</strong><small>SOURCE → DESTINATION</small><span className="module-status">PLANNED</span></article>
             </div>
