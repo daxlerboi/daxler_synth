@@ -70,7 +70,15 @@ export class AudioEngine {
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
   private waveshaper: WaveShaperNode | null = null;
+  private delayNode: DelayNode | null = null;
+  private delayFeedback: GainNode | null = null;
+  private delayWetGain: GainNode | null = null;
+  private reverbWetGain: GainNode | null = null;
   private distortionAmount = 0;
+  private delayTime = 0.25;
+  private delayFeedbackAmount = 0.25;
+  private delayMix = 0;
+  private reverbMix = 0;
   private masterVolume = 0.75;
   private pan = 0;
   private glideTime = 0;
@@ -117,6 +125,27 @@ export class AudioEngine {
       const masterGain = context.createGain();
       const waveshaper = context.createWaveShaper();
       waveshaper.oversample = "4x";
+      const dryGain = context.createGain();
+      const delayNode = context.createDelay(2);
+      const delayFeedback = context.createGain();
+      const delayWetGain = context.createGain();
+      const convolver = context.createConvolver();
+      const reverbWetGain = context.createGain();
+      const effectSum = context.createGain();
+      const impulseLength = Math.floor(context.sampleRate * 1.8);
+      const impulse = context.createBuffer(2, impulseLength, context.sampleRate);
+      for (let channelIndex = 0; channelIndex < 2; channelIndex += 1) {
+        const channel = impulse.getChannelData(channelIndex);
+        for (let sample = 0; sample < impulseLength; sample += 1) {
+          const decay = Math.pow(1 - sample / impulseLength, 3.2);
+          channel[sample] = (Math.random() * 2 - 1) * decay;
+        }
+      }
+      convolver.buffer = impulse;
+      delayNode.delayTime.value = this.delayTime;
+      delayFeedback.gain.value = this.delayFeedbackAmount;
+      delayWetGain.gain.value = this.delayMix;
+      reverbWetGain.gain.value = this.reverbMix;
       const safetyCompressor = context.createDynamicsCompressor();
       masterGain.gain.value = this.muted ? 0 : this.masterVolume;
       safetyCompressor.threshold.value = -3;
@@ -125,17 +154,47 @@ export class AudioEngine {
       safetyCompressor.attack.value = 0.003;
       safetyCompressor.release.value = 0.12;
       masterGain.connect(waveshaper);
-      waveshaper.connect(safetyCompressor);
+      waveshaper.connect(dryGain);
+      dryGain.connect(effectSum);
+      waveshaper.connect(delayNode);
+      delayNode.connect(delayWetGain);
+      delayWetGain.connect(effectSum);
+      delayNode.connect(delayFeedback);
+      delayFeedback.connect(delayNode);
+      waveshaper.connect(convolver);
+      convolver.connect(reverbWetGain);
+      reverbWetGain.connect(effectSum);
+      effectSum.connect(safetyCompressor);
       safetyCompressor.connect(context.destination);
       this.context = context;
       this.masterGain = masterGain;
       this.waveshaper = waveshaper;
+      this.delayNode = delayNode;
+      this.delayFeedback = delayFeedback;
+      this.delayWetGain = delayWetGain;
+      this.reverbWetGain = reverbWetGain;
       this.applyDistortionCurve();
     }
     if (this.context.state !== "running") await this.context.resume();
     if (this.context.state !== "running") {
       throw new Error("The browser did not allow the audio engine to start.");
     }
+  }
+
+  setDelaySettings(settings: { time?: number; feedback?: number; mix?: number }): void {
+    if (settings.time !== undefined && Number.isFinite(settings.time)) this.delayTime = this.clamp(settings.time, 0.01, 1.5);
+    if (settings.feedback !== undefined && Number.isFinite(settings.feedback)) this.delayFeedbackAmount = this.clamp(settings.feedback, 0, 0.85);
+    if (settings.mix !== undefined && Number.isFinite(settings.mix)) this.delayMix = this.clamp(settings.mix, 0, 1);
+    const now = this.context?.currentTime ?? 0;
+    this.delayNode?.delayTime.setTargetAtTime(this.delayTime, now, 0.02);
+    this.delayFeedback?.gain.setTargetAtTime(this.delayFeedbackAmount, now, 0.02);
+    this.delayWetGain?.gain.setTargetAtTime(this.delayMix, now, 0.02);
+  }
+
+  setReverbMix(mix: number): void {
+    if (!Number.isFinite(mix)) return;
+    this.reverbMix = this.clamp(mix, 0, 1);
+    this.reverbWetGain?.gain.setTargetAtTime(this.reverbMix, this.context?.currentTime ?? 0, 0.02);
   }
 
   setDistortion(amount: number): void {
@@ -532,6 +591,10 @@ export class AudioEngine {
     this.context = null;
     this.masterGain = null;
     this.waveshaper = null;
+    this.delayNode = null;
+    this.delayFeedback = null;
+    this.delayWetGain = null;
+    this.reverbWetGain = null;
     if (context && context.state !== "closed") await context.close();
   }
 
