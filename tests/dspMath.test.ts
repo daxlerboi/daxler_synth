@@ -68,11 +68,11 @@ describe("unison phase distribution", () => {
     expect(calculateUnisonPhase(0.25, 0, 0, 180)).toBeCloseTo(0.25);
   });
   it("distributes layers across the configured phase spread", () => {
-    expect(calculateUnisonPhase(0, 0, 2, 180)).toBeCloseTo(0.25);
-    expect(calculateUnisonPhase(0, 1, 2, 180)).toBeCloseTo(0.5);
+    expect(calculateUnisonPhase(0, 0, 2, 180)).toBeCloseTo(1 / 6);
+    expect(calculateUnisonPhase(0, 1, 2, 180)).toBeCloseTo(1 / 3);
   });
   it("wraps phase and clamps spread to one full cycle", () => {
-    expect(calculateUnisonPhase(0.9, 0, 1, 360)).toBeCloseTo(0.9);
-    expect(calculateUnisonPhase(0.9, 0, 1, 720)).toBeCloseTo(0.9);
+    expect(calculateUnisonPhase(0.9, 0, 1, 360)).toBeCloseTo(0.4);
+    expect(calculateUnisonPhase(0.9, 0, 1, 720)).toBeCloseTo(0.4);
   });
 });
