@@ -62,6 +62,8 @@ export default function App() {
   const [pitchBend, setPitchBend] = useState(0);
   const [pan, setPan] = useState(0);
   const [distortion, setDistortion] = useState(0);
+  const [glideTime, setGlideTime] = useState(0);
+  const [legatoOnly, setLegatoOnly] = useState(true);
   const [unisonVoices, setUnisonVoices] = useState(1);
   const [unisonDetune, setUnisonDetune] = useState(18);
   const [unisonWidth, setUnisonWidth] = useState(65);
@@ -89,11 +91,11 @@ export default function App() {
   const midiAccessRef = useRef<MidiAccessLike | null>(null);
   const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
-  settingsRef.current = { waveform, level, tune, fineTune, pitchBend, pan, distortion, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
+  settingsRef.current = { waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
 
   const startNote = (id: string, midi: number, velocity = 0.85) => {
     try {
@@ -112,6 +114,7 @@ export default function App() {
       engine.setPitchBend(current.pitchBend);
       engine.setPan(current.pan);
       engine.setDistortion(current.distortion);
+      engine.setGlideSettings({ time: current.glideTime / 1000, legatoOnly: current.legatoOnly });
       engine.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
       engine.setAmpEnvelope({ attack: current.attack / 1000, decay: current.decay / 1000, sustain: current.sustain / 100, release: current.release / 1000 });
       engine.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
@@ -369,6 +372,15 @@ export default function App() {
     engineRef.current?.setUnisonSettings({ voices: current.unisonVoices, detuneCents: current.unisonDetune, width: current.unisonWidth });
   };
 
+  const syncGlideSettings = (next: { time?: number; legatoOnly?: boolean }) => {
+    const current = { ...settingsRef.current, ...next };
+    settingsRef.current = current;
+    setPreset("custom");
+    if (next.time !== undefined) setGlideTime(next.time);
+    if (next.legatoOnly !== undefined) setLegatoOnly(next.legatoOnly);
+    engineRef.current?.setGlideSettings({ time: current.glideTime / 1000, legatoOnly: current.legatoOnly });
+  };
+
   const syncDistortion = (value: number) => {
     setDistortion(value);
     settingsRef.current = { ...settingsRef.current, distortion: value };
@@ -463,7 +475,8 @@ export default function App() {
           settingsRef.current = current;
           setPreset("custom");
           setWaveform(current.waveform); setLevel(current.level); setTune(current.tune); setFineTune(current.fineTune);
-          setPitchBend(current.pitchBend); setPan(current.pan ?? 0); setDistortion(current.distortion ?? 0); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
+          setPitchBend(current.pitchBend); setPan(current.pan ?? 0); setDistortion(current.distortion ?? 0);
+          setGlideTime(current.glideTime ?? 0); setLegatoOnly(current.legatoOnly ?? true); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
           setUnisonWidth(current.unisonWidth); setOscillatorEnabled(current.enabled);
           setWaveformB(current.waveformB); setLevelB(current.levelB); setTuneB(current.tuneB); setFineTuneB(current.fineTuneB);
           setOscillatorBEnabled(current.oscillatorBEnabled); setSubEnabled(current.subEnabled); setSubLevel(current.subLevel);
@@ -485,7 +498,7 @@ export default function App() {
     } catch {
       setAudioError("Could not save the current patch in this browser.");
     }
-  }, [waveform, level, pan, distortion, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
+  }, [waveform, level, pan, distortion, glideTime, legatoOnly, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
 
   return (
     <main className="app-shell">
@@ -562,6 +575,8 @@ export default function App() {
               </div>
               <Slider label="GLOBAL PITCH BEND" value={pitchBend} min={-2} max={2} step={0.01} unit=" st" onChange={syncPitchBend} disabled={audioStatus !== "ready"} />
             <Slider label="VOICE PAN" value={pan} min={-1} max={1} step={0.01} onChange={syncPan} />
+            <Slider label="GLIDE TIME" value={glideTime} min={0} max={2000} step={10} unit=" ms" onChange={(value) => syncGlideSettings({ time: value })} />
+            <Toggle label="LEGATO ONLY" checked={legatoOnly} onChange={(value) => syncGlideSettings({ legatoOnly: value })} />
               <p className="panel-note">A ±2-semitone bend affects Oscillator A, B and Sub in real time. Fine tuning is measured in cents.</p>
             </section>
 
