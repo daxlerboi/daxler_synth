@@ -53,6 +53,8 @@ export default function App() {
   const [levelB, setLevelB] = useState(50);
   const [tuneB, setTuneB] = useState(0);
   const [fineTuneB, setFineTuneB] = useState(0);
+  const [hardSyncEnabled, setHardSyncEnabled] = useState(false);
+  const [hardSyncRatio, setHardSyncRatio] = useState(2);
   const [subEnabled, setSubEnabled] = useState(false);
   const [subLevel, setSubLevel] = useState(35);
   const [noiseEnabled, setNoiseEnabled] = useState(false);
@@ -103,7 +105,7 @@ export default function App() {
   const midiAccessRef = useRef<MidiAccessLike | null>(null);
   const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
-  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, pitchEnvAmount, pitchEnvAttack, pitchEnvDecay, pitchEnvSustain, pitchEnvRelease, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
+  const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, hardSyncEnabled, hardSyncRatio, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, pitchEnvAmount, pitchEnvAttack, pitchEnvDecay, pitchEnvSustain, pitchEnvRelease, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
@@ -121,6 +123,7 @@ export default function App() {
     setUnisonVoices(next.unisonVoices); setUnisonDetune(next.unisonDetune); setUnisonWidth(next.unisonWidth);
     setOscillatorEnabled(next.enabled); setWaveformB(next.waveformB); setLevelB(next.levelB);
     setTuneB(next.tuneB); setFineTuneB(next.fineTuneB); setOscillatorBEnabled(next.oscillatorBEnabled);
+    setHardSyncEnabled(next.hardSyncEnabled ?? false); setHardSyncRatio(next.hardSyncRatio ?? 2);
     setSubEnabled(next.subEnabled); setSubLevel(next.subLevel); setNoiseEnabled(next.noiseEnabled); setNoiseLevel(next.noiseLevel);
     setAttack(next.attack); setDecay(next.decay); setSustain(next.sustain); setRelease(next.release);
     setPitchEnvAmount(next.pitchEnvAmount); setPitchEnvAttack(next.pitchEnvAttack); setPitchEnvDecay(next.pitchEnvDecay);
@@ -132,6 +135,7 @@ export default function App() {
     const engine = engineRef.current;
     engine?.setOscillatorSettings({ waveform: next.waveform === "saw" ? "sawtooth" : next.waveform, level: next.level / 100, tuneSemitones: next.tune, fineTuneCents: next.fineTune, enabled: next.enabled });
     engine?.setOscillatorBSettings({ waveform: next.waveformB === "saw" ? "sawtooth" : next.waveformB, level: next.levelB / 100, tuneSemitones: next.tuneB, fineTuneCents: next.fineTuneB, enabled: next.oscillatorBEnabled });
+    engine?.setHardSyncSettings({ enabled: next.hardSyncEnabled ?? false, ratio: next.hardSyncRatio ?? 2 });
     engine?.setSubOscillatorSettings({ level: next.subLevel / 100, enabled: next.subEnabled });
     engine?.setNoiseSettings({ level: next.noiseLevel / 100, enabled: next.noiseEnabled });
     engine?.setPitchBend(next.pitchBend); engine?.setPan(next.pan); engine?.setDistortion(next.distortion);
@@ -155,6 +159,8 @@ export default function App() {
       && ["lowpass", "highpass", "bandpass"].includes(String(candidate.filterMode))
       && numericKeys.every((key) => typeof candidate[key] === "number" && Number.isFinite(candidate[key]))
       && optionalPitchKeys.every((key) => candidate[key] === undefined || (typeof candidate[key] === "number" && Number.isFinite(candidate[key])))
+      && (candidate.hardSyncEnabled === undefined || typeof candidate.hardSyncEnabled === "boolean")
+      && (candidate.hardSyncRatio === undefined || (typeof candidate.hardSyncRatio === "number" && Number.isFinite(candidate.hardSyncRatio)))
       && booleanKeys.every((key) => typeof candidate[key] === "boolean");
   };
 
@@ -170,6 +176,7 @@ export default function App() {
       if (!hasPlayableSource) return;
       engine.setOscillatorSettings({ waveform: current.waveform === "saw" ? "sawtooth" : current.waveform, level: current.level / 100, tuneSemitones: current.tune, fineTuneCents: current.fineTune, enabled: current.enabled });
       engine.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, fineTuneCents: current.fineTuneB, enabled: current.oscillatorBEnabled });
+      engine.setHardSyncSettings({ enabled: current.hardSyncEnabled ?? false, ratio: current.hardSyncRatio ?? 2 });
       engine.setSubOscillatorSettings({ level: current.subLevel / 100, enabled: current.subEnabled });
       engine.setNoiseSettings({ level: current.noiseLevel / 100, enabled: current.noiseEnabled });
       engine.setPitchBend(current.pitchBend);
@@ -452,6 +459,7 @@ export default function App() {
     settingsRef.current = current;
     setPreset("custom");
     engineRef.current?.setOscillatorBSettings({ waveform: current.waveformB === "saw" ? "sawtooth" : current.waveformB, level: current.levelB / 100, tuneSemitones: current.tuneB, fineTuneCents: current.fineTuneB, enabled: current.oscillatorBEnabled });
+    engineRef.current?.setHardSyncSettings({ enabled: current.hardSyncEnabled ?? false, ratio: current.hardSyncRatio ?? 2 });
   };
 
   const syncSubSettings = (next: { subLevel?: number; subEnabled?: boolean }) => {
@@ -739,7 +747,9 @@ export default function App() {
                   <div><span className="panel-index">C / 03</span><h2>OSCILLATOR B</h2></div>
                   <Toggle label="Enabled" checked={oscillatorBEnabled} onChange={(enabled) => { setOscillatorBEnabled(enabled); syncOscillatorBSettings({ oscillatorBEnabled: enabled }); }} />
                 </div>
-                <p className="panel-note">A second independent source mixed into the same voice envelope and filter.</p>
+                <p className="panel-note">{hardSyncEnabled ? "Hard sync: B waveform resets every A cycle. B follows A pitch; the ratio controls its sync harmonics." : "A second independent source mixed into the same voice envelope and filter."}</p>
+                <Toggle label="HARD SYNC" checked={hardSyncEnabled} onChange={(enabled) => { setHardSyncEnabled(enabled); const current = { ...settingsRef.current, hardSyncEnabled: enabled }; settingsRef.current = current; setPreset("custom"); engineRef.current?.setHardSyncSettings({ enabled, ratio: current.hardSyncRatio ?? 2 }); }} />
+                {hardSyncEnabled && <Slider label="SYNC RATIO" value={hardSyncRatio} min={1.01} max={8} step={0.01} unit="×" onChange={(value) => { setHardSyncRatio(value); const current = { ...settingsRef.current, hardSyncRatio: value }; settingsRef.current = current; setPreset("custom"); engineRef.current?.setHardSyncSettings({ enabled: true, ratio: value }); }} />}
                 <Select label="WAVEFORM B" value={waveformB} options={waveformOptions} onChange={(value) => { const next = value as WaveformType; setWaveformB(next); syncOscillatorBSettings({ waveformB: next }); }} />
                 <div className="filter-controls">
                   <Knob label="LEVEL B" value={levelB} min={0} max={100} unit="%" size={68} onChange={(value) => { setLevelB(value); syncOscillatorBSettings({ levelB: value }); }} />
