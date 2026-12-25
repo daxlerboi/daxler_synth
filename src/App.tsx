@@ -211,8 +211,10 @@ export default function App() {
 
   const syncFilterSettings = (next: { cutoff?: number; resonance?: number; mode?: FilterMode; filterAttack?: number; filterDecay?: number; filterSustain?: number; filterRelease?: number; filterAmount?: number }) => {
     const current = { ...settingsRef.current, ...next };
+    const mode = next.mode ?? current.filterMode;
+    current.filterMode = mode;
     settingsRef.current = current;
-    engineRef.current?.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode: current.filterMode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
+    engineRef.current?.setFilterSettings({ cutoff: current.cutoff, resonance: current.resonance, mode, envelope: { attack: current.filterAttack / 1000, decay: current.filterDecay / 1000, sustain: current.filterSustain / 100, release: current.filterRelease / 1000 }, envelopeAmount: current.filterAmount });
   };
 
   const syncOscillatorSettings = (next: { waveform?: WaveformType; level?: number; tune?: number; fineTune?: number; enabled?: boolean }) => {
@@ -272,6 +274,37 @@ export default function App() {
 
   const selectedPreset = presetOptions.find((option) => option.value === preset)?.label ?? "Init — Basic";
 
+  const applyPreset = (id: string) => {
+    const patches = {
+      init: { waveform: "saw" as WaveformType, level: 75, oscillatorBEnabled: false, waveformB: "sine" as WaveformType, levelB: 50, tuneB: 0, fineTuneB: 0, subEnabled: false, subLevel: 35, noiseEnabled: false, noiseLevel: 20, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 18, unisonWidth: 65, attack: 12, decay: 180, sustain: 72, release: 160, cutoff: 12000, resonance: 18, filterMode: "lowpass" as FilterMode, filterAttack: 5, filterDecay: 350, filterSustain: 0, filterRelease: 180, filterAmount: 24, oscillatorEnabled: true },
+      donk: { waveform: "square" as WaveformType, level: 72, oscillatorBEnabled: true, waveformB: "sine" as WaveformType, levelB: 58, tuneB: 7, fineTuneB: 0, subEnabled: true, subLevel: 28, noiseEnabled: false, noiseLevel: 12, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 12, unisonWidth: 35, attack: 2, decay: 110, sustain: 48, release: 90, cutoff: 7200, resonance: 22, filterMode: "lowpass" as FilterMode, filterAttack: 2, filterDecay: 180, filterSustain: 12, filterRelease: 120, filterAmount: 18, oscillatorEnabled: true },
+      "hard-house": { waveform: "saw" as WaveformType, level: 68, oscillatorBEnabled: true, waveformB: "saw" as WaveformType, levelB: 42, tuneB: 0, fineTuneB: 8, subEnabled: true, subLevel: 22, noiseEnabled: false, noiseLevel: 10, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 5, unisonDetune: 24, unisonWidth: 80, attack: 8, decay: 260, sustain: 78, release: 220, cutoff: 11000, resonance: 14, filterMode: "lowpass" as FilterMode, filterAttack: 4, filterDecay: 300, filterSustain: 65, filterRelease: 200, filterAmount: 8, oscillatorEnabled: true },
+      "ukg-sub": { waveform: "sine" as WaveformType, level: 35, oscillatorBEnabled: true, waveformB: "square" as WaveformType, levelB: 24, tuneB: 12, fineTuneB: 0, subEnabled: true, subLevel: 62, noiseEnabled: false, noiseLevel: 8, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 10, unisonWidth: 45, attack: 4, decay: 190, sustain: 64, release: 140, cutoff: 4800, resonance: 12, filterMode: "lowpass" as FilterMode, filterAttack: 3, filterDecay: 240, filterSustain: 35, filterRelease: 160, filterAmount: 12, oscillatorEnabled: true },
+    };
+    const patch = patches[id as keyof typeof patches] ?? patches.init;
+    setPreset(id in patches ? id : "init");
+    setWaveform(patch.waveform); setLevel(patch.level); setOscillatorBEnabled(patch.oscillatorBEnabled);
+    setWaveformB(patch.waveformB); setLevelB(patch.levelB); setTuneB(patch.tuneB); setFineTuneB(patch.fineTuneB);
+    setSubEnabled(patch.subEnabled); setSubLevel(patch.subLevel); setNoiseEnabled(patch.noiseEnabled); setNoiseLevel(patch.noiseLevel);
+    setTune(patch.tune); setFineTune(patch.fineTune); setPitchBend(patch.pitchBend);
+    setUnisonVoices(patch.unisonVoices); setUnisonDetune(patch.unisonDetune); setUnisonWidth(patch.unisonWidth);
+    setAttack(patch.attack); setDecay(patch.decay); setSustain(patch.sustain); setRelease(patch.release);
+    setCutoff(patch.cutoff); setResonance(patch.resonance); setFilterMode(patch.filterMode);
+    setFilterAttack(patch.filterAttack); setFilterDecay(patch.filterDecay); setFilterSustain(patch.filterSustain);
+    setFilterRelease(patch.filterRelease); setFilterAmount(patch.filterAmount); setOscillatorEnabled(patch.oscillatorEnabled);
+    const nextSettings = { ...settingsRef.current, ...patch, enabled: patch.oscillatorEnabled };
+    settingsRef.current = nextSettings;
+    const engine = engineRef.current;
+    engine?.setOscillatorSettings({ waveform: patch.waveform === "saw" ? "sawtooth" : patch.waveform, level: patch.level / 100, tuneSemitones: patch.tune, fineTuneCents: patch.fineTune, enabled: patch.oscillatorEnabled });
+    engine?.setOscillatorBSettings({ waveform: patch.waveformB === "saw" ? "sawtooth" : patch.waveformB, level: patch.levelB / 100, tuneSemitones: patch.tuneB, fineTuneCents: patch.fineTuneB, enabled: patch.oscillatorBEnabled });
+    engine?.setSubOscillatorSettings({ level: patch.subLevel / 100, enabled: patch.subEnabled });
+    engine?.setNoiseSettings({ level: patch.noiseLevel / 100, enabled: patch.noiseEnabled });
+    engine?.setPitchBend(patch.pitchBend);
+    engine?.setUnisonSettings({ voices: patch.unisonVoices, detuneCents: patch.unisonDetune, width: patch.unisonWidth });
+    engine?.setAmpEnvelope({ attack: patch.attack / 1000, decay: patch.decay / 1000, sustain: patch.sustain / 100, release: patch.release / 1000 });
+    engine?.setFilterSettings({ cutoff: patch.cutoff, resonance: patch.resonance, mode: patch.filterMode, envelope: { attack: patch.filterAttack / 1000, decay: patch.filterDecay / 1000, sustain: patch.filterSustain / 100, release: patch.filterRelease / 1000 }, envelopeAmount: patch.filterAmount });
+  };
+
   return (
     <main className="app-shell">
       <header className="topbar synth-topbar">
@@ -304,7 +337,7 @@ export default function App() {
             <strong>{selectedPreset}</strong>
           </div>
           <div className="preset-actions">
-            <Select label="PRESET" value={preset} options={presetOptions} onChange={setPreset} />
+            <Select label="PRESET" value={preset} options={presetOptions} onChange={applyPreset} />
             <span className="save-state">{audioStatus === "ready" ? "WEB AUDIO ACTIVE" : "PATCH UI STATE"}</span>
           </div>
         </div>
