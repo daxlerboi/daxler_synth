@@ -73,6 +73,9 @@ export class AudioEngine {
   private distortionAmount = 0;
   private masterVolume = 0.75;
   private pan = 0;
+  private glideTime = 0;
+  private legatoOnly = true;
+  private lastMidiNote: number | null = null;
   private muted = false;
   private voices = new Map<string, ActiveVoice>();
   private waveform: OscillatorWaveform = "sawtooth";
@@ -229,6 +232,11 @@ export class AudioEngine {
     }
   }
 
+  setGlideSettings(settings: { time?: number; legatoOnly?: boolean }): void {
+    if (settings.time !== undefined && Number.isFinite(settings.time)) this.glideTime = this.clamp(settings.time, 0, 2);
+    if (settings.legatoOnly !== undefined) this.legatoOnly = settings.legatoOnly;
+  }
+
   setPan(value: number): void {
     if (!Number.isFinite(value)) return;
     this.pan = this.clamp(value, -1, 1);
@@ -323,6 +331,12 @@ export class AudioEngine {
     }
     if (!Number.isFinite(midiNote) || midiNote < 0 || midiNote > 127) return;
 
+    const previousVoice = [...this.voices.entries()]
+      .filter(([voiceId, voice]) => voiceId !== id && !voice.stopping)
+      .sort(([, a], [, b]) => b.startedAt - a.startedAt)[0]?.[1];
+    const previousMidi = this.glideTime > 0 && (!this.legatoOnly || previousVoice)
+      ? previousVoice?.midiNote ?? this.lastMidiNote ?? midiNote
+      : midiNote;
     this.noteOff(id, 0.008);
     if (this.voices.size >= MAX_POLYPHONY) this.stealVoice();
 
@@ -363,11 +377,11 @@ export class AudioEngine {
     const peak = noteVelocity;
 
     oscillator.type = this.waveform;
-    oscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones), now);
+    this.scheduleNoteFrequency(oscillator.frequency, previousMidi, midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones, now);
     oscillatorB.type = this.oscillatorBWaveform;
-    oscillatorB.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones), now);
+    this.scheduleNoteFrequency(oscillatorB.frequency, previousMidi, midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones, now);
     subOscillator.type = "sine";
-    subOscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones), now);
+    this.scheduleNoteFrequency(subOscillator.frequency, previousMidi, midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones, now);
     envelopeGain.gain.setValueAtTime(0.0001, now);
     envelopeGain.gain.linearRampToValueAtTime(peak, attackEnd);
     envelopeGain.gain.linearRampToValueAtTime(Math.max(0.0001, envelope.sustain * noteVelocity), decayEnd);
@@ -395,7 +409,7 @@ export class AudioEngine {
       const layerPanner = this.context.createStereoPanner();
       const layerPitch = this.getUnisonLayerPitch(index, this.unisonVoices - 1);
       layerOscillator.type = this.waveform;
-      layerOscillator.frequency.setValueAtTime(this.midiToFrequency(midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + layerPitch.semitones), now);
+      this.scheduleNoteFrequency(layerOscillator.frequency, previousMidi, midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + layerPitch.semitones, now);
       layerGain.gain.setValueAtTime(this.oscillatorEnabled ? this.oscillatorLevel * VOICE_LEVEL_SCALE * unisonCompensation : 0, now);
       layerPanner.pan.setValueAtTime(layerPitch.pan, now);
       layerOscillator.connect(layerGain);
@@ -443,6 +457,7 @@ export class AudioEngine {
     };
     sourceMixGain.gain.setValueAtTime(this.sourceMixCompensation(), now);
     this.voices.set(id, voice);
+    this.lastMidiNote = midiNote;
     oscillator.start(now);
     for (const layer of unisonLayers) layer.oscillator.start(now);
     oscillatorB.start(now);
@@ -575,6 +590,16 @@ export class AudioEngine {
     voice.filter.disconnect();
     voice.voicePanner.disconnect();
     if (this.voices.get(id) === voice) this.voices.delete(id);
+  }
+
+  private scheduleNoteFrequency(param: AudioParam, fromMidi: number, toMidi: number, tuning: number, now: number): void {
+    const target = this.midiToFrequency(toMidi, tuning);
+    if (this.glideTime <= 0 || fromMidi === toMidi) {
+      param.setValueAtTime(target, now);
+      return;
+    }
+    param.setValueAtTime(this.midiToFrequency(fromMidi, tuning), now);
+    param.linearRampToValueAtTime(target, now + this.glideTime);
   }
 
   private updateOscillatorVoiceGains(voice: ActiveVoice, now: number): void {
