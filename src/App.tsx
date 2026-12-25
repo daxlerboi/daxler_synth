@@ -7,7 +7,7 @@ import { Toggle } from "./components/controls/Toggle";
 import { WaveformDisplay, type WaveformType } from "./components/displays/WaveformDisplay";
 
 type MidiMessageLike = { data: Uint8Array };
-type MidiInputLike = { onmidimessage: ((event: MidiMessageLike) => void) | null };
+type MidiInputLike = { id: string; onmidimessage: ((event: MidiMessageLike) => void) | null };
 type MidiAccessLike = { inputs: { values(): IterableIterator<MidiInputLike> }; onstatechange: (() => void) | null };
 
 type WorkspaceTab = "synth" | "mod" | "fx";
@@ -365,7 +365,7 @@ export default function App() {
             if (status === undefined || note === undefined || velocityByte === undefined) return;
             const command = status & 0xf0;
             const channel = status & 0x0f;
-            const id = `midi:${channel}:${note}`;
+            const id = `midi:${input.id}:${channel}:${note}`;
             if (command === 0x90 && velocityByte > 0) startNote(id, note, velocityByte / 127);
             else if (command === 0x80 || (command === 0x90 && velocityByte === 0)) endNote(id);
           };
@@ -373,7 +373,14 @@ export default function App() {
       };
       midiAccessRef.current = access;
       attachInputs();
-      access.onstatechange = attachInputs;
+      access.onstatechange = () => {
+        // A disconnected controller may never send note-off; release MIDI voices before rebinding.
+        for (const [id] of activeNoteIdsRef.current) {
+          if (id.startsWith("midi:")) endNote(id);
+        }
+        attachInputs();
+        setMidiMessage("MIDI INPUTS UPDATED");
+      };
       setMidiEnabled(true);
       setMidiMessage("MIDI INPUT READY");
     } catch {
