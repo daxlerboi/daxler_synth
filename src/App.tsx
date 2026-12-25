@@ -115,6 +115,7 @@ export default function App() {
   const engineRef = useRef<AudioEngine | null>(null);
   const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, phaseMode, unisonPhaseSpread, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, hardSyncEnabled, hardSyncRatio, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, pitchEnvAmount, pitchEnvAttack, pitchEnvDecay, pitchEnvSustain, pitchEnvRelease, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
+  const heldPianoPointersRef = useRef(new Set<number>());
   const activeNoteIdsRef = useRef(new Map<string, number>());
   const [pressedMidiNotes, setPressedMidiNotes] = useState<number[]>([]);
   settingsRef.current = { waveform, level, tune, fineTune, pitchBend, pan, distortion, glideTime, legatoOnly, delayTime, delayFeedback, delayMix, reverbMix, lfoRate, lfoDepth, unisonVoices, unisonDetune, unisonWidth, phaseMode, unisonPhaseSpread, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, hardSyncEnabled, hardSyncRatio, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, pitchEnvAmount, pitchEnvAttack, pitchEnvDecay, pitchEnvSustain, pitchEnvRelease, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount };
@@ -164,7 +165,7 @@ export default function App() {
   const startNote = (id: string, midi: number, velocity = 0.85) => {
     try {
       const engine = engineRef.current;
-      if (!engine || audioStatus !== "ready") return;
+      if (!engine || engine.status !== "running") return;
       const current = settingsRef.current;
       const hasPlayableSource = (current.enabled && current.level > 0)
         || (current.oscillatorBEnabled && current.levelB > 0)
@@ -375,10 +376,40 @@ export default function App() {
   };
 
   const handleTestTone = () => {
-    if (audioStatus !== "ready") return;
+    if (engineRef.current?.status !== "running") return;
     const id = `patch-test:${Date.now()}`;
     startNote(id, 69);
     window.setTimeout(() => endNote(id), 420);
+  };
+
+  const handlePianoPointerDown = async (pointerId: number, midi: number, velocity: number) => {
+    heldPianoPointersRef.current.add(pointerId);
+    try {
+      let engine = getEngine();
+      if (engine.status !== "running") {
+        setAudioStatus("starting");
+        setAudioError("");
+        await engine.start();
+        engine.setMasterVolume(masterVolume / 100);
+        engine.setMuted(muted);
+        engine.setDistortion(settingsRef.current.distortion);
+        engine.setDelaySettings({ time: settingsRef.current.delayTime / 1000, feedback: settingsRef.current.delayFeedback / 100, mix: settingsRef.current.delayMix / 100 });
+        engine.setReverbMix(settingsRef.current.reverbMix / 100);
+        engine.setLfoSettings({ rate: settingsRef.current.lfoRate, depth: settingsRef.current.lfoDepth });
+        setAudioStatus("ready");
+      }
+      // The pointer may have been released while the browser resumed AudioContext.
+      if (heldPianoPointersRef.current.has(pointerId)) startNote(`pointer:${pointerId}:${midi}`, midi, velocity);
+    } catch (error) {
+      heldPianoPointersRef.current.delete(pointerId);
+      setAudioStatus("error");
+      setAudioError(error instanceof Error ? error.message : "Could not start audio from the piano key.");
+    }
+  };
+
+  const handlePianoPointerUp = (pointerId: number, midi: number) => {
+    heldPianoPointersRef.current.delete(pointerId);
+    endNote(`pointer:${pointerId}:${midi}`);
   };
 
   useEffect(() => {
@@ -861,9 +892,9 @@ export default function App() {
                 const black = [1, 3, 6, 8, 10].includes(offset % 12);
                 const name = makeNoteName(midi);
                 const active = pressedMidiNotes.includes(midi);
-                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={audioStatus !== "ready" || !((oscillatorEnabled && level > 0) || (oscillatorBEnabled && levelB > 0) || (subEnabled && subLevel > 0) || (noiseEnabled && noiseLevel > 0))} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); startNote(`pointer:${event.pointerId}:${midi}`, midi, event.pointerType === "mouse" ? 0.85 : Math.max(0.15, event.pressure)); }} onPointerUp={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onPointerCancel={(event) => endNote(`pointer:${event.pointerId}:${midi}`)} onLostPointerCapture={(event) => endNote(`pointer:${event.pointerId}:${midi}`)}>{name}</button>;
+                return <button key={midi} type="button" className={`piano-key ${black ? "black" : "white"} ${active ? "pressed" : ""}`} aria-label={`Play ${name}`} aria-pressed={active} disabled={!((oscillatorEnabled && level > 0) || (oscillatorBEnabled && levelB > 0) || (subEnabled && subLevel > 0) || (noiseEnabled && noiseLevel > 0))} onPointerDown={(event) => { event.preventDefault(); event.currentTarget.setPointerCapture(event.pointerId); void handlePianoPointerDown(event.pointerId, midi, event.pointerType === "mouse" ? 0.85 : Math.max(0.15, event.pressure)); }} onPointerUp={(event) => handlePianoPointerUp(event.pointerId, midi)} onPointerCancel={(event) => handlePianoPointerUp(event.pointerId, midi)} onLostPointerCapture={(event) => handlePianoPointerUp(event.pointerId, midi)}>{name}</button>;
               })}</div></div>
-              <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all five octaves." : "Power on the audio engine to play notes."}</p>
+              <p className="keyboard-hint">{audioStatus === "ready" ? "Hold a key to sustain a note. Release, cancel or move focus away to stop it. Scroll horizontally to reach all five octaves." : "Tap any key to start audio and play. Hold to sustain; release to stop."}</p>
             </section>
           </div>
         )}
