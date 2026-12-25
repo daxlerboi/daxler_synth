@@ -98,6 +98,9 @@ describe("AudioEngine lifecycle and voice handling", () => {
     const waveshaper = context.nodes.find((node) => node.kind === "waveshaper")!;
     const compressor = context.nodes.find((node) => node.kind === "compressor")!;
     const masterGain = gainNodes[0];
+    engine.noteOn("graph-note", 60);
+    const voicePanners = context.nodes.filter((node) => node.kind === "panner");
+    expect(voicePanners[1].connections).toContain(voiceBus);
     expect(voiceBus.connections).toContain(waveshaper);
     expect(waveshaper.connections.some((node) => node.kind === "delay")).toBe(true);
     expect(waveshaper.connections.some((node) => node.kind === "convolver")).toBe(true);
@@ -111,6 +114,9 @@ describe("AudioEngine lifecycle and voice handling", () => {
     const engine = new AudioEngine();
     await engine.start();
     for (let note = 0; note < 9; note += 1) engine.noteOn(`note-${note}`, 48 + note);
+    const oscillators = contexts[0].nodes.filter((node): node is MockOscillator => node instanceof MockOscillator && node.kind === "oscillator");
+    expect(oscillators[1].stoppedAt).toBeCloseTo(1.008);
+    expect(oscillators[4].stoppedAt).toBeNull();
     expect(engine.activeVoiceCount).toBe(8);
     await engine.stop();
   });
@@ -145,12 +151,16 @@ describe("AudioEngine lifecycle and voice handling", () => {
     installAudioContext();
     const engine = new AudioEngine();
     await engine.start();
+    engine.noteOn("before-shutdown", 60);
     const firstContext = contexts[0];
     await engine.stop();
+    expect(engine.activeVoiceCount).toBe(0);
     expect(firstContext.state).toBe("closed");
     await engine.start();
     expect(contexts).toHaveLength(2);
     expect(contexts[1].state).toBe("running");
+    engine.noteOn("after-restart", 64);
+    expect(engine.activeVoiceCount).toBe(1);
     await engine.stop();
   });
 });
