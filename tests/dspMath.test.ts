@@ -1,0 +1,50 @@
+import { describe, expect, it } from "vitest";
+import {
+  calculateFilterEnvelopeAmount,
+  calculateUnisonLayerPitch,
+  scaleLevelByVelocity,
+} from "../src/audio/dspMath";
+
+describe("unison layer calculations", () => {
+  it("spreads symmetric layers with consistent detune and pan", () => {
+    const leftNear = calculateUnisonLayerPitch(0, 4, 20, 50);
+    const rightNear = calculateUnisonLayerPitch(1, 4, 20, 50);
+    const leftWide = calculateUnisonLayerPitch(2, 4, 20, 50);
+    const rightWide = calculateUnisonLayerPitch(3, 4, 20, 50);
+
+    expect(leftNear.semitones).toBeCloseTo(-0.05);
+    expect(rightNear.semitones).toBeCloseTo(0.05);
+    expect(leftWide.semitones).toBeCloseTo(-0.1);
+    expect(rightWide.semitones).toBeCloseTo(0.1);
+    expect(leftNear.pan).toBeCloseTo(-0.25);
+    expect(rightWide.pan).toBeCloseTo(0.5);
+  });
+
+  it("returns neutral values when there are no unison layers", () => {
+    expect(calculateUnisonLayerPitch(0, 0, 30, 80)).toEqual({ semitones: 0, pan: 0 });
+  });
+});
+
+describe("filter envelope calculations", () => {
+  const envelope = { attack: 0.1, decay: 0.2, sustain: 0.25, release: 0.2 };
+
+  it("calculates attack, decay and sustain in semitone space", () => {
+    expect(calculateFilterEnvelopeAmount(envelope, 12, 0, null, 0, 0.05)).toBeCloseTo(6);
+    expect(calculateFilterEnvelopeAmount(envelope, 12, 0, null, 0, 0.1)).toBeCloseTo(12);
+    expect(calculateFilterEnvelopeAmount(envelope, 12, 0, null, 0, 0.2)).toBeCloseTo(7.5);
+    expect(calculateFilterEnvelopeAmount(envelope, 12, 0, null, 0, 0.4)).toBeCloseTo(3);
+  });
+
+  it("releases smoothly from the measured release-start amount", () => {
+    expect(calculateFilterEnvelopeAmount(envelope, 12, 0, 0.4, 3, 0.5)).toBeCloseTo(1.5);
+    expect(calculateFilterEnvelopeAmount(envelope, 12, 0, 0.4, 3, 0.6)).toBeCloseTo(0);
+  });
+});
+
+describe("velocity scaling", () => {
+  it("scales level and clamps out-of-range velocity", () => {
+    expect(scaleLevelByVelocity(0.8, 0.5)).toBeCloseTo(0.4);
+    expect(scaleLevelByVelocity(0.8, 2)).toBeCloseTo(0.8);
+    expect(scaleLevelByVelocity(0.8, -1)).toBe(0);
+  });
+});
