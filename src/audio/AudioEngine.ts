@@ -70,6 +70,7 @@ const VOICE_LEVEL_SCALE = 0.18;
 export class AudioEngine {
   private context: AudioContext | null = null;
   private masterGain: GainNode | null = null;
+  private voiceBus: GainNode | null = null;
   private waveshaper: WaveShaperNode | null = null;
   private delayNode: DelayNode | null = null;
   private delayFeedback: GainNode | null = null;
@@ -128,6 +129,7 @@ export class AudioEngine {
     if (!this.context || this.context.state === "closed") {
       const context = new AudioContext();
       const masterGain = context.createGain();
+      const voiceBus = context.createGain();
       const waveshaper = context.createWaveShaper();
       waveshaper.oversample = "4x";
       const lfoOscillator = context.createOscillator();
@@ -167,6 +169,8 @@ export class AudioEngine {
       safetyCompressor.ratio.value = 20;
       safetyCompressor.attack.value = 0.003;
       safetyCompressor.release.value = 0.12;
+      // Route every voice through the shared FX input before the waveshaper.
+      voiceBus.connect(waveshaper);
       waveshaper.connect(dryGain);
       dryGain.connect(effectSum);
       waveshaper.connect(delayNode);
@@ -183,6 +187,7 @@ export class AudioEngine {
       masterGain.connect(context.destination);
       this.context = context;
       this.masterGain = masterGain;
+      this.voiceBus = voiceBus;
       this.waveshaper = waveshaper;
       this.delayNode = delayNode;
       this.delayFeedback = delayFeedback;
@@ -511,7 +516,8 @@ export class AudioEngine {
     sourceMixGain.connect(envelopeGain);
     envelopeGain.connect(filter);
     filter.connect(voicePanner);
-    voicePanner.connect(this.masterGain);
+    if (!this.voiceBus) throw new Error("Audio FX bus is unavailable.");
+    voicePanner.connect(this.voiceBus);
 
     const voice: ActiveVoice = {
       oscillator,
@@ -602,7 +608,8 @@ export class AudioEngine {
     voiceGain.gain.setValueAtTime(0.12, now + 0.22);
     voiceGain.gain.linearRampToValueAtTime(0, now + 0.32);
     oscillator.connect(voiceGain);
-    voiceGain.connect(this.masterGain);
+    if (!this.voiceBus) throw new Error("Audio FX bus is unavailable.");
+    voiceGain.connect(this.voiceBus);
     oscillator.start(now);
     oscillator.stop(now + 0.34);
     oscillator.onended = () => {
@@ -616,6 +623,7 @@ export class AudioEngine {
     this.voices.clear();
     this.context = null;
     this.masterGain = null;
+    this.voiceBus = null;
     this.waveshaper = null;
     this.delayNode = null;
     this.delayFeedback = null;
