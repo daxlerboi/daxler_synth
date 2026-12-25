@@ -78,24 +78,24 @@ const DEFAULT_PITCH_ENVELOPE: PitchEnvelope = { amount: 0, attack: 0.005, decay:
 
 const hardSyncWaveCache = new WeakMap<BaseAudioContext, Map<string, PeriodicWave>>();
 
-function createHardSyncWave(context: BaseAudioContext, waveform: OscillatorWaveform, ratio: number, phaseOffset = 0): PeriodicWave {
-  const normalizedPhase = ((phaseOffset % 1) + 1) % 1;
-  const key = `sync:${waveform}:${ratio.toFixed(4)}:${normalizedPhase.toFixed(4)}`;
-  let contextCache = hardSyncWaveCache.get(context);
-  if (!contextCache) { contextCache = new Map(); hardSyncWaveCache.set(context, contextCache); }
-  const cached = contextCache.get(key);
+type WaveCoefficients = { real: Float32Array; imag: Float32Array };
+
+const hardSyncWaveCache = new WeakMap<BaseAudioContext, Map<string, PeriodicWave>>();
+const waveCoefficientCache = new WeakMap<BaseAudioContext, Map<string, WaveCoefficients>>();
+
+function getWaveCoefficients(
+  context: BaseAudioContext,
+  key: string,
+  sampleAtPhase: (phase: number) => number,
+): WaveCoefficients {
+  let cache = waveCoefficientCache.get(context);
+  if (!cache) { cache = new Map(); waveCoefficientCache.set(context, cache); }
+  const cached = cache.get(key);
   if (cached) return cached;
   const sampleCount = 2048;
   const harmonics = 128;
   const samples = new Float64Array(sampleCount);
-  for (let index = 0; index < sampleCount; index += 1) {
-    const phase = (index / sampleCount + normalizedPhase) % 1;
-    const slavePhase = (phase * ratio) % 1;
-    if (waveform === "sine") samples[index] = Math.sin(slavePhase * Math.PI * 2);
-    else if (waveform === "square") samples[index] = slavePhase < 0.5 ? 1 : -1;
-    else if (waveform === "triangle") samples[index] = 1 - 4 * Math.abs(slavePhase - 0.5);
-    else samples[index] = 2 * slavePhase - 1;
-  }
+  for (let index = 0; index < sampleCount; index += 1) samples[index] = sampleAtPhase(index / sampleCount);
   const real = new Float32Array(harmonics + 1);
   const imag = new Float32Array(harmonics + 1);
   for (let harmonic = 1; harmonic <= harmonics; harmonic += 1) {
@@ -109,44 +109,75 @@ function createHardSyncWave(context: BaseAudioContext, waveform: OscillatorWavef
     real[harmonic] = (2 * cosine) / sampleCount;
     imag[harmonic] = (2 * sine) / sampleCount;
   }
-  const periodicWave = context.createPeriodicWave(real, imag, { disableNormalization: false });
-  contextCache.set(key, periodicWave);
-  return periodicWave;
+  const coefficients = { real, imag };
+  cache.set(key, coefficients);
+  return coefficients;
 }
 
-function createPhaseShiftedWave(context: BaseAudioContext, waveform: OscillatorWaveform, phaseOffset: number): PeriodicWave {
-  const normalizedPhase = ((phaseOffset % 1) + 1) % 1;
-  const key = `phase:${waveform}:${normalizedPhase.toFixed(4)}`;
-  let contextCache = hardSyncWaveCache.get(context);
-  if (!contextCache) { contextCache = new Map(); hardSyncWaveCache.set(context, contextCache); }
-  const cached = contextCache.get(key);
+function createPhaseRotatedWave(
+  context: BaseAudioContext,
+  cacheKey: string,
+  coefficients: WaveCoefficients,
+  phaseOffset: number,
+): PeriodicWave {
+  let cache = hardSyncWaveCache.get(context);
+  if (!cache) { cache = new Map(); hardSyncWaveCache.set(context, cache); }
+  const normalized = ((phaseOffset % 1) + 1) % 1;
+  // Quantize to 1/256 cycle: inaudible phase resolution, bounded cache and cheap repeat notes.
+  const phase = (Math.round(normalized * 256) % 256) / 256;
+  const key = `${cacheKey}:${phase.toFixed(6)}`;
+  const cached = cache.get(key);
   if (cached) return cached;
-  const sampleCount = 2048;
-  const harmonics = 128;
-  const samples = new Float64Array(sampleCount);
-  for (let index = 0; index < sampleCount; index += 1) {
-    const phase = (index / sampleCount + normalizedPhase) % 1;
-    if (waveform === "sine") samples[index] = Math.sin(phase * Math.PI * 2);
-    else if (waveform === "square") samples[index] = phase < 0.5 ? 1 : -1;
-    else if (waveform === "triangle") samples[index] = 1 - 4 * Math.abs(phase - 0.5);
-    else samples[index] = 2 * phase - 1;
+  const real = new Float32Array(coefficients.real.length);
+  const imag = new Float32Array(coefficients.imag.length);
+  for (let harmonic = 1; harmonic < real.length; harmonic += 1) {
+    const angle = 2 * Math.PI * harmonic * phase;
+    const cosine = Math.cos(angle);
+    const sine = Math.sin(angle);
+    const a = coefficients.real[harmonic];
+    const b = coefficients.imag[harmonic];
+    real[harmonic] = a * cosine + b * sine;
+    imag[harmonic] = b * cosine - a * sine;
   }
-  const real = new Float32Array(harmonics + 1);
-  const imag = new Float32Array(harmonics + 1);
-  for (let harmonic = 1; harmonic <= harmonics; harmonic += 1) {
-    let cosine = 0;
-    let sine = 0;
-    for (let index = 0; index < sampleCount; index += 1) {
-      const angle = (2 * Math.PI * harmonic * index) / sampleCount;
-      cosine += samples[index] * Math.cos(angle);
-      sine += samples[index] * Math.sin(angle);
-    }
-    real[harmonic] = (2 * cosine) / sampleCount;
-    imag[harmonic] = (2 * sine) / sampleCount;
-  }
-  const periodicWave = context.createPeriodicWave(real, imag, { disableNormalization: false });
-  contextCache.set(key, periodicWave);
-  return periodicWave;
+  const wave = context.createPeriodicWave(real, imag, { disableNormalization: false });
+  if (cache.size >= 512) cache.delete(cache.keys().next().value as string);
+  cache.set(key, wave);
+  return wave;
+}
+
+function sampleWaveform(waveform: OscillatorWaveform, phase: number): number {
+  if (waveform === "sine") return Math.sin(phase * Math.PI * 2);
+  if (waveform === "square") return phase < 0.5 ? 1 : -1;
+  if (waveform === "triangle") return 1 - 4 * Math.abs(phase - 0.5);
+  return 2 * phase - 1;
+}
+
+function createHardSyncWave(
+  context: BaseAudioContext,
+  waveform: OscillatorWaveform,
+  ratio: number,
+  phaseOffset = 0,
+): PeriodicWave {
+  const safeRatio = Math.max(1.01, Math.min(8, ratio));
+  const coefficients = getWaveCoefficients(
+    context,
+    `sync-base:${waveform}:${safeRatio.toFixed(4)}`,
+    (phase) => sampleWaveform(waveform, (phase * safeRatio) % 1),
+  );
+  return createPhaseRotatedWave(context, `sync:${waveform}:${safeRatio.toFixed(4)}`, coefficients, phaseOffset);
+}
+
+function createPhaseShiftedWave(
+  context: BaseAudioContext,
+  waveform: OscillatorWaveform,
+  phaseOffset: number,
+): PeriodicWave {
+  const coefficients = getWaveCoefficients(
+    context,
+    `base:${waveform}`,
+    (phase) => sampleWaveform(waveform, phase),
+  );
+  return createPhaseRotatedWave(context, `phase:${waveform}`, coefficients, phaseOffset);
 }
 
 const MAX_POLYPHONY = 8;
