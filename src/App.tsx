@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ChangeEvent } from "react";
 import { AudioEngine, type FilterMode } from "./audio/AudioEngine";
 import { Knob } from "./components/controls/Knob";
 import { Select } from "./components/controls/Select";
@@ -77,6 +77,7 @@ export default function App() {
   const [masterVolume, setMasterVolume] = useState(75);
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
+  const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
   const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
   const pressedKeyboardRef = useRef(new Set<string>());
@@ -120,6 +121,40 @@ export default function App() {
   const getEngine = () => {
     if (!engineRef.current) engineRef.current = new AudioEngine();
     return engineRef.current;
+  };
+
+  const handleExportPatch = () => {
+    const payload = { format: "daxler-synth-patch", version: 1, settings: settingsRef.current };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "daxler-synth-patch.json";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImportPatch = (event: ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const payload = JSON.parse(String(reader.result)) as { format?: string; version?: number; settings?: Record<string, unknown> };
+        const settings = payload.settings;
+        const required = ["waveform", "waveformB", "level", "levelB", "cutoff", "resonance", "filterMode", "attack", "decay", "sustain", "release"];
+        if (payload.format !== "daxler-synth-patch" || payload.version !== 1 || !settings
+          || required.some((key) => !(key in settings))) {
+          throw new Error("This file is not a supported DAXLER SYNTH patch.");
+        }
+        window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(settings));
+        window.location.reload();
+      } catch (error) {
+        setAudioError(error instanceof Error ? error.message : "Could not import this patch.");
+      }
+    };
+    reader.readAsText(file);
+    event.target.value = "";
   };
 
   const handleAudioPower = async () => {
@@ -372,7 +407,10 @@ export default function App() {
           </div>
           <div className="preset-actions">
             <Select label="PRESET" value={preset} options={presetOptions} onChange={applyPreset} />
-            <span className="save-state">{audioStatus === "ready" ? "WEB AUDIO ACTIVE" : "PATCH UI STATE"}</span>
+            <button className="audio-power-button" type="button" onClick={handleExportPatch}>EXPORT PATCH</button>
+            <button className="audio-power-button" type="button" onClick={() => patchFileInputRef.current?.click()}>IMPORT PATCH</button>
+            <input ref={patchFileInputRef} type="file" accept="application/json,.json" hidden onChange={handleImportPatch} />
+            <span className="save-state">{audioStatus === "ready" ? "WEB AUDIO ACTIVE" : "PATCH AUTO-SAVED"}</span>
           </div>
         </div>
 
