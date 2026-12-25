@@ -270,7 +270,7 @@ export default function App() {
     engineRef.current?.setMuted(value);
   };
 
-  const selectedPreset = presetOptions.find((option) => option.value === preset)?.label ?? "Init — Basic";
+  const selectedPreset = preset === "custom" ? "Custom Patch" : presetOptions.find((option) => option.value === preset)?.label ?? "Init — Basic";
 
   const applyPreset = (id: string) => {
     const patches = {
@@ -302,6 +302,42 @@ export default function App() {
     engine?.setAmpEnvelope({ attack: patch.attack / 1000, decay: patch.decay / 1000, sustain: patch.sustain / 100, release: patch.release / 1000 });
     engine?.setFilterSettings({ cutoff: patch.cutoff, resonance: patch.resonance, mode: patch.filterMode, envelope: { attack: patch.filterAttack / 1000, decay: patch.filterDecay / 1000, sustain: patch.filterSustain / 100, release: patch.filterRelease / 1000 }, envelopeAmount: patch.filterAmount });
   };
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem("daxler-synth-current-patch-v1");
+      if (raw) {
+        const saved = JSON.parse(raw) as Partial<typeof settingsRef.current>;
+        const current = { ...settingsRef.current, ...saved };
+        if (["sine", "saw", "square", "triangle"].includes(current.waveform)
+          && ["sine", "saw", "square", "triangle"].includes(current.waveformB)
+          && ["lowpass", "highpass", "bandpass"].includes(current.filterMode)) {
+          settingsRef.current = current;
+          setPreset("custom");
+          setWaveform(current.waveform); setLevel(current.level); setTune(current.tune); setFineTune(current.fineTune);
+          setPitchBend(current.pitchBend); setUnisonVoices(current.unisonVoices); setUnisonDetune(current.unisonDetune);
+          setUnisonWidth(current.unisonWidth); setOscillatorEnabled(current.enabled);
+          setWaveformB(current.waveformB); setLevelB(current.levelB); setTuneB(current.tuneB); setFineTuneB(current.fineTuneB);
+          setOscillatorBEnabled(current.oscillatorBEnabled); setSubEnabled(current.subEnabled); setSubLevel(current.subLevel);
+          setNoiseEnabled(current.noiseEnabled); setNoiseLevel(current.noiseLevel);
+          setAttack(current.attack); setDecay(current.decay); setSustain(current.sustain); setRelease(current.release);
+          setCutoff(current.cutoff); setResonance(current.resonance); setFilterMode(current.filterMode);
+          setFilterAttack(current.filterAttack); setFilterDecay(current.filterDecay); setFilterSustain(current.filterSustain);
+          setFilterRelease(current.filterRelease); setFilterAmount(current.filterAmount);
+        }
+      }
+    } catch {
+      window.localStorage.removeItem("daxler-synth-current-patch-v1");
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(settingsRef.current));
+    } catch {
+      setAudioError("Could not save the current patch in this browser.");
+    }
+  }, [waveform, level, oscillatorBEnabled, waveformB, levelB, tuneB, fineTuneB, subEnabled, subLevel, noiseEnabled, noiseLevel, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount, oscillatorEnabled]);
 
   return (
     <main className="app-shell">
