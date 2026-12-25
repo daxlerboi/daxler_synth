@@ -75,6 +75,35 @@ const DEFAULT_ENVELOPE: AmpEnvelope = {
 const DEFAULT_FILTER_ENVELOPE: FilterEnvelope = { attack: 0.005, decay: 0.35, sustain: 0, release: 0.18 };
 const DEFAULT_PITCH_ENVELOPE: PitchEnvelope = { amount: 0, attack: 0.005, decay: 0.12, sustain: 0, release: 0.1 };
 
+
+function createHardSyncWave(context: BaseAudioContext, waveform: OscillatorWaveform, ratio: number): PeriodicWave {
+  const sampleCount = 2048;
+  const harmonics = 128;
+  const samples = new Float64Array(sampleCount);
+  for (let index = 0; index < sampleCount; index += 1) {
+    const phase = index / sampleCount;
+    const slavePhase = (phase * ratio) % 1;
+    if (waveform === "sine") samples[index] = Math.sin(slavePhase * Math.PI * 2);
+    else if (waveform === "square") samples[index] = slavePhase < 0.5 ? 1 : -1;
+    else if (waveform === "triangle") samples[index] = 1 - 4 * Math.abs(slavePhase - 0.5);
+    else samples[index] = 2 * slavePhase - 1;
+  }
+  const real = new Float32Array(harmonics + 1);
+  const imag = new Float32Array(harmonics + 1);
+  for (let harmonic = 1; harmonic <= harmonics; harmonic += 1) {
+    let cosine = 0;
+    let sine = 0;
+    for (let index = 0; index < sampleCount; index += 1) {
+      const angle = (2 * Math.PI * harmonic * index) / sampleCount;
+      cosine += samples[index] * Math.cos(angle);
+      sine += samples[index] * Math.sin(angle);
+    }
+    real[harmonic] = (2 * cosine) / sampleCount;
+    imag[harmonic] = (2 * sine) / sampleCount;
+  }
+  return context.createPeriodicWave(real, imag, { disableNormalization: false });
+}
+
 const MAX_POLYPHONY = 8;
 const VOICE_LEVEL_SCALE = 0.18;
 
@@ -117,6 +146,8 @@ export class AudioEngine {
   private oscillatorBTuneSemitones = 0;
   private oscillatorBFineTuneCents = 0;
   private oscillatorBEnabled = false;
+  private hardSyncEnabled = false;
+  private hardSyncRatio = 2;
   private subLevel = 0.35;
   private subEnabled = false;
   private noiseLevel = 0.2;
@@ -297,6 +328,20 @@ export class AudioEngine {
     }
   }
 
+  setHardSyncSettings(settings: { enabled?: boolean; ratio?: number }): void {
+    if ( (settings.enabled !== undefined && typeof settings.enabled === "boolean")) this.hardSyncEnabled = settings.enabled;
+    if (settings.ratio !== undefined && Number.isFinite(settings.ratio)) this.hardSyncRatio = this.clamp(settings.ratio, 1.01, 8);
+    const now = this.context?.currentTime ?? 0;
+    if (!this.context) return;
+    for (const voice of this.voices.values()) {
+      if (voice.stopping) continue;
+      if (this.hardSyncEnabled) voice.oscillatorB.setPeriodicWave(createHardSyncWave(this.context, this.oscillatorBWaveform, this.hardSyncRatio));
+      else voice.oscillatorB.type = this.oscillatorBWaveform;
+      const tuning = this.hardSyncEnabled ? this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones : this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones;
+      voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, tuning), now, 0.012);
+    }
+  }
+
   setOscillatorBSettings(settings: { waveform?: OscillatorWaveform; level?: number; tuneSemitones?: number; fineTuneCents?: number; enabled?: boolean }): void {
     if (settings.waveform) this.oscillatorBWaveform = settings.waveform;
     if (settings.level !== undefined && Number.isFinite(settings.level)) this.oscillatorBLevel = this.clamp(settings.level, 0, 1);
@@ -306,8 +351,10 @@ export class AudioEngine {
     const now = this.context?.currentTime ?? 0;
     for (const voice of this.voices.values()) {
       if (voice.stopping) continue;
-      voice.oscillatorB.type = this.oscillatorBWaveform;
-      voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones), now, 0.012);
+      if (this.hardSyncEnabled) voice.oscillatorB.setPeriodicWave(createHardSyncWave(this.context!, this.oscillatorBWaveform, this.hardSyncRatio));
+      else voice.oscillatorB.type = this.oscillatorBWaveform;
+      const bTuning = this.hardSyncEnabled ? this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones : this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones;
+      voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, bTuning), now, 0.012);
       voice.levelGainB.gain.setTargetAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
       this.updateVoiceMixGain(voice, now);
     }
@@ -359,7 +406,7 @@ export class AudioEngine {
       );
       voice.unisonLayers.forEach((layer, index) => { const layerPitch = this.getUnisonLayerPitch(index, voice.unisonLayers.length); layer.oscillator.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones + layerPitch.semitones), now, 0.008); });
       voice.oscillatorB.frequency.setTargetAtTime(
-        this.midiToFrequency(voice.midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones), now, 0.008,
+        this.midiToFrequency(voice.midiNote, this.hardSyncEnabled ? this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones : this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones), now, 0.008,
       );
       voice.subOscillator.frequency.setTargetAtTime(
         this.midiToFrequency(voice.midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones), now, 0.008,
@@ -496,7 +543,8 @@ export class AudioEngine {
     oscillator.type = this.waveform;
     this.scheduleNoteFrequency(oscillator.frequency, previousMidi, midiNote, this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones, now);
     oscillatorB.type = this.oscillatorBWaveform;
-    this.scheduleNoteFrequency(oscillatorB.frequency, previousMidi, midiNote, this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones, now);
+    this.scheduleNoteFrequency(oscillatorB.frequency, previousMidi, midiNote, this.hardSyncEnabled ? this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones : this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones, now);
+    if (this.hardSyncEnabled) oscillatorB.setPeriodicWave(createHardSyncWave(this.context, this.oscillatorBWaveform, this.hardSyncRatio));
     subOscillator.type = "sine";
     this.scheduleNoteFrequency(subOscillator.frequency, previousMidi, midiNote, this.tuneSemitones - 12 + this.fineTuneCents / 100 + this.pitchBendSemitones, now);
     const pitchOscillators = [oscillator, oscillatorB, subOscillator];
