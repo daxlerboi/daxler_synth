@@ -596,7 +596,7 @@ export default function App() {
       "ukg-sub": { waveform: "sine" as WaveformType, level: 35, oscillatorBEnabled: true, waveformB: "square" as WaveformType, levelB: 24, tuneB: 12, fineTuneB: 0, subEnabled: true, subLevel: 62, noiseEnabled: false, noiseLevel: 8, tune: 0, fineTune: 0, pitchBend: 0, unisonVoices: 1, unisonDetune: 10, unisonWidth: 45, attack: 4, decay: 190, sustain: 64, release: 140, cutoff: 4800, resonance: 12, filterMode: "lowpass" as FilterMode, filterAttack: 3, filterDecay: 240, filterSustain: 35, filterRelease: 160, filterAmount: 12, oscillatorEnabled: true, pan: 0, distortion: 0, glideTime: 0, legatoOnly: true, delayTime: 320, delayFeedback: 28, delayMix: 0, reverbMix: 0, lfoRate: 2, lfoDepth: 0 },
     };
     const patch = patches[id as keyof typeof patches] ?? patches.init;
-    const nextSettings = { ...settingsRef.current, ...patch, enabled: patch.oscillatorEnabled, hardSyncEnabled: false, hardSyncRatio: 2, phaseMode: "reset", unisonPhaseSpread: 180 };
+    const nextSettings = { ...settingsRef.current, ...patch, enabled: patch.oscillatorEnabled, hardSyncEnabled: false, hardSyncRatio: 2, phaseMode: "reset" as const, unisonPhaseSpread: 180 };
     applyPatchSettings(nextSettings, id in patches ? id : "init");
   };
 
