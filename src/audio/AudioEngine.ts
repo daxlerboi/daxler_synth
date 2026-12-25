@@ -78,8 +78,9 @@ const DEFAULT_PITCH_ENVELOPE: PitchEnvelope = { amount: 0, attack: 0.005, decay:
 
 const hardSyncWaveCache = new WeakMap<BaseAudioContext, Map<string, PeriodicWave>>();
 
-function createHardSyncWave(context: BaseAudioContext, waveform: OscillatorWaveform, ratio: number): PeriodicWave {
-  const key = `${waveform}:${ratio.toFixed(4)}`;
+function createHardSyncWave(context: BaseAudioContext, waveform: OscillatorWaveform, ratio: number, phaseOffset = 0): PeriodicWave {
+  const normalizedPhase = ((phaseOffset % 1) + 1) % 1;
+  const key = `sync:${waveform}:${ratio.toFixed(4)}:${normalizedPhase.toFixed(4)}`;
   let contextCache = hardSyncWaveCache.get(context);
   if (!contextCache) { contextCache = new Map(); hardSyncWaveCache.set(context, contextCache); }
   const cached = contextCache.get(key);
@@ -88,12 +89,47 @@ function createHardSyncWave(context: BaseAudioContext, waveform: OscillatorWavef
   const harmonics = 128;
   const samples = new Float64Array(sampleCount);
   for (let index = 0; index < sampleCount; index += 1) {
-    const phase = index / sampleCount;
+    const phase = (index / sampleCount + normalizedPhase) % 1;
     const slavePhase = (phase * ratio) % 1;
     if (waveform === "sine") samples[index] = Math.sin(slavePhase * Math.PI * 2);
     else if (waveform === "square") samples[index] = slavePhase < 0.5 ? 1 : -1;
     else if (waveform === "triangle") samples[index] = 1 - 4 * Math.abs(slavePhase - 0.5);
     else samples[index] = 2 * slavePhase - 1;
+  }
+  const real = new Float32Array(harmonics + 1);
+  const imag = new Float32Array(harmonics + 1);
+  for (let harmonic = 1; harmonic <= harmonics; harmonic += 1) {
+    let cosine = 0;
+    let sine = 0;
+    for (let index = 0; index < sampleCount; index += 1) {
+      const angle = (2 * Math.PI * harmonic * index) / sampleCount;
+      cosine += samples[index] * Math.cos(angle);
+      sine += samples[index] * Math.sin(angle);
+    }
+    real[harmonic] = (2 * cosine) / sampleCount;
+    imag[harmonic] = (2 * sine) / sampleCount;
+  }
+  const periodicWave = context.createPeriodicWave(real, imag, { disableNormalization: false });
+  contextCache.set(key, periodicWave);
+  return periodicWave;
+}
+
+function createPhaseShiftedWave(context: BaseAudioContext, waveform: OscillatorWaveform, phaseOffset: number): PeriodicWave {
+  const normalizedPhase = ((phaseOffset % 1) + 1) % 1;
+  const key = `phase:${waveform}:${normalizedPhase.toFixed(4)}`;
+  let contextCache = hardSyncWaveCache.get(context);
+  if (!contextCache) { contextCache = new Map(); hardSyncWaveCache.set(context, contextCache); }
+  const cached = contextCache.get(key);
+  if (cached) return cached;
+  const sampleCount = 2048;
+  const harmonics = 128;
+  const samples = new Float64Array(sampleCount);
+  for (let index = 0; index < sampleCount; index += 1) {
+    const phase = (index / sampleCount + normalizedPhase) % 1;
+    if (waveform === "sine") samples[index] = Math.sin(phase * Math.PI * 2);
+    else if (waveform === "square") samples[index] = phase < 0.5 ? 1 : -1;
+    else if (waveform === "triangle") samples[index] = 1 - 4 * Math.abs(phase - 0.5);
+    else samples[index] = 2 * phase - 1;
   }
   const real = new Float32Array(harmonics + 1);
   const imag = new Float32Array(harmonics + 1);
@@ -654,16 +690,24 @@ export class AudioEngine {
     this.voices.set(id, voice);
     this.lastMidiNote = midiNote;
     const basePhase = this.phaseMode === "random" ? Math.random() : 0;
-    oscillator.start(now, basePhase / Math.max(1, oscillator.frequency.value));
+    if (basePhase > 0) oscillator.setPeriodicWave(createPhaseShiftedWave(this.context, this.waveform, basePhase));
+    oscillator.start(now);
     for (let index = 0; index < unisonLayers.length; index += 1) {
       const layer = unisonLayers[index];
       const phase = calculateUnisonPhase(basePhase, index, unisonLayers.length, this.unisonPhaseSpread);
-      layer.oscillator.start(now, phase / Math.max(1, layer.oscillator.frequency.value));
+      if (phase > 0) layer.oscillator.setPeriodicWave(createPhaseShiftedWave(this.context, this.waveform, phase));
+      layer.oscillator.start(now);
     }
     const phaseB = this.phaseMode === "random" ? Math.random() : 0;
     const phaseSub = this.phaseMode === "random" ? Math.random() : 0;
-    oscillatorB.start(now, phaseB / Math.max(1, oscillatorB.frequency.value));
-    subOscillator.start(now, phaseSub / Math.max(1, subOscillator.frequency.value));
+    if (phaseB > 0) {
+      oscillatorB.setPeriodicWave(this.hardSyncEnabled
+        ? createHardSyncWave(this.context, this.oscillatorBWaveform, this.hardSyncRatio, phaseB)
+        : createPhaseShiftedWave(this.context, this.oscillatorBWaveform, phaseB));
+    }
+    if (phaseSub > 0) subOscillator.setPeriodicWave(createPhaseShiftedWave(this.context, "sine", phaseSub));
+    oscillatorB.start(now);
+    subOscillator.start(now);
     // Start each voice at an independent point in the shared noise buffer.
     noiseSource.start(now, Math.random() * (this.noiseBuffer?.duration ?? 0));
   }
