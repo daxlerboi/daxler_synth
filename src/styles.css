@@ -143,7 +143,9 @@
 .envelope-controls { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); justify-items: center; gap: 14px; }
 .envelope-controls .knob-control { align-items: center; }
 .envelope-panel .panel-note { margin: 16px 0 0; }
+ .pitch-envelope-controls { grid-template-columns: repeat(4, minmax(0,1fr)); }
 @media (max-width: 540px) {
+  .pitch-envelope-controls { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .envelope-panel { padding: 13px 10px; }
   .envelope-controls { grid-template-columns: repeat(2, minmax(0,1fr)); row-gap: 20px; }
   .envelope-heading { align-items: flex-start; flex-direction: column; }
