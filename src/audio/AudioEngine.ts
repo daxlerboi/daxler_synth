@@ -61,6 +61,7 @@ interface ActiveVoice {
   filterReleaseStartedAt: number | null;
   filterReleaseStartAmount: number;
   velocity: number;
+  phaseB: number;
   stopping: boolean;
   cleanedUp: boolean;
 }
@@ -370,7 +371,7 @@ export class AudioEngine {
     fineTuneCents?: number;
     enabled?: boolean;
   }): void {
-    if (settings.waveform) {
+    if (settings.waveform && settings.waveform !== this.waveform) {
       this.waveform = settings.waveform;
       for (const voice of this.voices.values()) {
         if (!voice.stopping) { voice.oscillator.type = this.waveform; voice.unisonLayers.forEach((layer) => { layer.oscillator.type = this.waveform; }); }
@@ -406,13 +407,16 @@ export class AudioEngine {
   }
 
   setHardSyncSettings(settings: { enabled?: boolean; ratio?: number }): void {
+    const wasEnabled = this.hardSyncEnabled;
+    const previousRatio = this.hardSyncRatio;
     if (settings.enabled !== undefined) this.hardSyncEnabled = settings.enabled;
     if (settings.ratio !== undefined && Number.isFinite(settings.ratio)) this.hardSyncRatio = this.clamp(settings.ratio, 1.01, 8);
+    const waveformChanged = wasEnabled !== this.hardSyncEnabled || (this.hardSyncEnabled && previousRatio !== this.hardSyncRatio);
     const now = this.context?.currentTime ?? 0;
-    if (!this.context) return;
+    if (!this.context || !waveformChanged) return;
     for (const voice of this.voices.values()) {
       if (voice.stopping) continue;
-      if (this.hardSyncEnabled) voice.oscillatorB.setPeriodicWave(createHardSyncWave(this.context, this.oscillatorBWaveform, this.hardSyncRatio));
+      if (this.hardSyncEnabled) voice.oscillatorB.setPeriodicWave(createHardSyncWave(this.context, this.oscillatorBWaveform, this.hardSyncRatio, voice.phaseB));
       else voice.oscillatorB.type = this.oscillatorBWaveform;
       const tuning = this.hardSyncEnabled ? this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones : this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones;
       voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, tuning), now, 0.012);
@@ -420,7 +424,8 @@ export class AudioEngine {
   }
 
   setOscillatorBSettings(settings: { waveform?: OscillatorWaveform; level?: number; tuneSemitones?: number; fineTuneCents?: number; enabled?: boolean }): void {
-    if (settings.waveform) this.oscillatorBWaveform = settings.waveform;
+    const waveformChanged = settings.waveform !== undefined && settings.waveform !== this.oscillatorBWaveform;
+    if (waveformChanged) this.oscillatorBWaveform = settings.waveform!;
     if (settings.level !== undefined && Number.isFinite(settings.level)) this.oscillatorBLevel = this.clamp(settings.level, 0, 1);
     if (settings.tuneSemitones !== undefined && Number.isFinite(settings.tuneSemitones)) this.oscillatorBTuneSemitones = this.clamp(settings.tuneSemitones, -48, 48);
     if (settings.fineTuneCents !== undefined && Number.isFinite(settings.fineTuneCents)) this.oscillatorBFineTuneCents = this.clamp(settings.fineTuneCents, -100, 100);
@@ -428,8 +433,10 @@ export class AudioEngine {
     const now = this.context?.currentTime ?? 0;
     for (const voice of this.voices.values()) {
       if (voice.stopping) continue;
-      if (this.hardSyncEnabled) voice.oscillatorB.setPeriodicWave(createHardSyncWave(this.context!, this.oscillatorBWaveform, this.hardSyncRatio));
-      else voice.oscillatorB.type = this.oscillatorBWaveform;
+      if (waveformChanged) {
+        if (this.hardSyncEnabled) voice.oscillatorB.setPeriodicWave(createHardSyncWave(this.context!, this.oscillatorBWaveform, this.hardSyncRatio, voice.phaseB));
+        else voice.oscillatorB.type = this.oscillatorBWaveform;
+      }
       const bTuning = this.hardSyncEnabled ? this.tuneSemitones + this.fineTuneCents / 100 + this.pitchBendSemitones : this.oscillatorBTuneSemitones + this.oscillatorBFineTuneCents / 100 + this.pitchBendSemitones;
       voice.oscillatorB.frequency.setTargetAtTime(this.midiToFrequency(voice.midiNote, bTuning), now, 0.012);
       voice.levelGainB.gain.setTargetAtTime(this.oscillatorBEnabled ? this.oscillatorBLevel * VOICE_LEVEL_SCALE : 0, now, 0.012);
@@ -712,6 +719,7 @@ export class AudioEngine {
       filterReleaseStartedAt: null,
       filterReleaseStartAmount: 0,
       velocity: noteVelocity,
+      phaseB: this.phaseMode === "random" ? Math.random() : 0,
       stopping: false,
       cleanedUp: false,
     };
@@ -727,7 +735,7 @@ export class AudioEngine {
       if (phase > 0) layer.oscillator.setPeriodicWave(createPhaseShiftedWave(this.context, this.waveform, phase));
       layer.oscillator.start(now);
     }
-    const phaseB = this.phaseMode === "random" ? Math.random() : 0;
+    const phaseB = voice.phaseB;
     const phaseSub = this.phaseMode === "random" ? Math.random() : 0;
     if (phaseB > 0) {
       oscillatorB.setPeriodicWave(this.hardSyncEnabled
