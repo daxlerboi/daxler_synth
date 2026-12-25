@@ -93,10 +93,11 @@ describe("AudioEngine lifecycle and voice handling", () => {
     const engine = new AudioEngine();
     await engine.start();
     const context = contexts[0];
-    const voiceBus = context.nodes.find((node) => node.kind === "gain")!;
+    const gainNodes = context.nodes.filter((node) => node.kind === "gain");
+    const voiceBus = gainNodes[1];
     const waveshaper = context.nodes.find((node) => node.kind === "waveshaper")!;
     const compressor = context.nodes.find((node) => node.kind === "compressor")!;
-    const masterGain = context.nodes.filter((node) => node.kind === "gain")[0];
+    const masterGain = gainNodes[0];
     expect(voiceBus.connections).toContain(waveshaper);
     expect(waveshaper.connections.some((node) => node.kind === "delay")).toBe(true);
     expect(waveshaper.connections.some((node) => node.kind === "convolver")).toBe(true);
