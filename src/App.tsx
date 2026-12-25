@@ -436,6 +436,7 @@ export default function App() {
   const syncPitchBend = (value: number) => {
     setPitchBend(value);
     settingsRef.current = { ...settingsRef.current, pitchBend: value };
+    setPreset("custom");
     engineRef.current?.setPitchBend(value);
   };
 
