@@ -77,6 +77,7 @@ export default function App() {
   const [masterVolume, setMasterVolume] = useState(75);
   const [muted, setMuted] = useState(false);
   const [audioError, setAudioError] = useState("");
+  const [savedPatchNames, setSavedPatchNames] = useState<string[]>([]);
   const patchFileInputRef = useRef<HTMLInputElement>(null);
   const engineRef = useRef<AudioEngine | null>(null);
   const settingsRef = useRef({ waveform, level, tune, fineTune, pitchBend, unisonVoices, unisonDetune, unisonWidth, enabled: oscillatorEnabled, waveformB, levelB, tuneB, fineTuneB, oscillatorBEnabled, subEnabled, subLevel, noiseEnabled, noiseLevel, attack, decay, sustain, release, cutoff, resonance, filterMode, filterAttack, filterDecay, filterSustain, filterRelease, filterAmount });
@@ -121,6 +122,33 @@ export default function App() {
   const getEngine = () => {
     if (!engineRef.current) engineRef.current = new AudioEngine();
     return engineRef.current;
+  };
+
+  const handleSavePatch = () => {
+    const name = window.prompt("Name this patch", "My Patch")?.trim();
+    if (!name) return;
+    try {
+      const stored = JSON.parse(window.localStorage.getItem("daxler-synth-user-patches-v1") || "{}") as Record<string, unknown>;
+      stored[name] = settingsRef.current;
+      window.localStorage.setItem("daxler-synth-user-patches-v1", JSON.stringify(stored));
+      setSavedPatchNames(Object.keys(stored).sort((a, b) => a.localeCompare(b)));
+      setAudioError("");
+    } catch {
+      setAudioError("Could not save this named patch in the browser.");
+    }
+  };
+
+  const handleLoadSavedPatch = (name: string) => {
+    if (!name) return;
+    try {
+      const stored = JSON.parse(window.localStorage.getItem("daxler-synth-user-patches-v1") || "{}") as Record<string, unknown>;
+      const settings = stored[name];
+      if (!settings || typeof settings !== "object") throw new Error("Saved patch not found.");
+      window.localStorage.setItem("daxler-synth-current-patch-v1", JSON.stringify(settings));
+      window.location.reload();
+    } catch (error) {
+      setAudioError(error instanceof Error ? error.message : "Could not load the saved patch.");
+    }
   };
 
   const handleExportPatch = () => {
@@ -340,6 +368,15 @@ export default function App() {
 
   useEffect(() => {
     try {
+      const saved = JSON.parse(window.localStorage.getItem("daxler-synth-user-patches-v1") || "{}") as Record<string, unknown>;
+      setSavedPatchNames(Object.keys(saved).sort((a, b) => a.localeCompare(b)));
+    } catch {
+      window.localStorage.removeItem("daxler-synth-user-patches-v1");
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
       const raw = window.localStorage.getItem("daxler-synth-current-patch-v1");
       if (raw) {
         const saved = JSON.parse(raw) as Partial<typeof settingsRef.current>;
@@ -407,6 +444,8 @@ export default function App() {
           </div>
           <div className="preset-actions">
             <Select label="PRESET" value={preset} options={presetOptions} onChange={applyPreset} />
+            <button className="audio-power-button" type="button" onClick={handleSavePatch}>SAVE PATCH</button>
+            <Select label="SAVED PATCHES" value="" options={[{ label: "Load saved patch…", value: "" }, ...savedPatchNames.map((name) => ({ label: name, value: name }))]} onChange={handleLoadSavedPatch} />
             <button className="audio-power-button" type="button" onClick={handleExportPatch}>EXPORT PATCH</button>
             <button className="audio-power-button" type="button" onClick={() => patchFileInputRef.current?.click()}>IMPORT PATCH</button>
             <input ref={patchFileInputRef} type="file" accept="application/json,.json" hidden onChange={handleImportPatch} />
